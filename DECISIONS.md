@@ -19,6 +19,7 @@ This document records the foundational architectural and technical decisions mad
 - [ADR-012: Multi-Tenant Project Authorization via Foreign Key Ownership](#adr-012-multi-tenant-project-authorization-via-foreign-key-ownership)
 - [ADR-013: Defense-in-Depth ZIP Extraction and Static Project Validation](#adr-013-defense-in-depth-zip-extraction-and-static-project-validation)
 - [ADR-014: Pure Static AST Inspection and Test Candidate Discovery](#adr-014-pure-static-ast-inspection-and-test-candidate-discovery)
+- [ADR-015: Ephemeral Container Sandboxing Architecture for Untrusted Test Execution](#adr-015-ephemeral-container-sandboxing-architecture-for-untrusted-test-execution)
 
 ---
 
@@ -52,3 +53,21 @@ This document records the foundational architectural and technical decisions mad
   - Enforce a 1 MB per-file safety limit (`MAX_INSPECT_FILE_SIZE`) during AST reading.
   - Clarify that discovered tests are candidate structures rather than guaranteed executable tests, as runtime fixtures, parameterization, and dependencies will only be evaluated during dynamic execution in Day 8+.
 - **Consequences:** High-speed, zero-risk static verification that provides rich developer diagnostics and early syntax feedback before container provisioning.
+
+---
+
+## ADR-015: Ephemeral Container Sandboxing Architecture for Untrusted Test Execution
+- **Status:** Accepted (Day 8)
+- **Context:** Executing untrusted student Python code directly on the host machine presents severe security threats: filesystem wipe, arbitrary code execution, denial-of-service via infinite loops or fork bombs, and network-based lateral attacks. While virtual machines provide strong isolation, their boot overhead (several seconds) and high resource footprint make them impractical for frequent automated test runs.
+- **Decision:**
+  - Execute test suites inside ephemeral, disposable Docker containers launched on demand.
+  - Implement defense-in-depth isolation:
+    1. **Identity:** Non-root execution (`UID 1000:1000`).
+    2. **Network:** Total isolation (`--network none`) to prevent exfiltration and reverse shells.
+    3. **Compute Constraints:** Hard caps on memory (256MB), CPU quota (0.5 cores), and processes (100 PIDs).
+    4. **Watchdog:** 30-second hard execution timeout enforced by the host supervisor.
+    5. **Privilege Reduction:** Drop all Linux capabilities (`--cap-drop ALL`) and set `no-new-privileges`.
+    6. **Filesystem Immutability:** Container root filesystem is mounted read-only (`--read-only`), ephemeral scratch space uses limited in-memory tmpfs (`/tmp:size=64m,noexec`), and user source code is mounted read-only (`:ro`).
+    7. **Daemon Protection:** The host Docker socket (`/var/run/docker.sock`) is never mounted or exposed to containers.
+    8. **Lifecycle Cleanup:** Containers are automatically destroyed (`--rm`) upon test completion.
+- **Consequences:** Near-instant container initialization (< 1 second) combined with defense-in-depth security that mitigates container escape and host exploitation risks.

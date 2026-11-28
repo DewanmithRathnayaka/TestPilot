@@ -169,9 +169,19 @@ Because user code is inherently untrusted, the execution environment implements 
    - `--cpus=0.5` prevents CPU hogging and denial-of-service against the host.
    - Hard execution timeout (30 seconds) enforced by backend supervisor process.
 
-5. **Privilege De-escalation:**
-   - Containers run as an unprivileged user (`UID 1000`), never root.
-   - Linux capabilities dropped (`--cap-drop=ALL`).
+5. **Privilege De-escalation & Capability Dropping:**
+   - Containers run as an unprivileged user (`UID 1000:1000`), never root.
+   - All Linux kernel capabilities dropped (`--cap-drop=ALL`).
+   - Privilege escalation blocked via `--security-opt no-new-privileges`.
+   - Process limit strictly capped (`--pids-limit 100`) to prevent fork bombs.
+
+6. **Filesystem Immutability & Temporary Storage:**
+   - Root filesystem is mounted strictly read-only (`--read-only`).
+   - Ephemeral scratch space uses restricted in-memory tmpfs (`--tmpfs /tmp:rw,noexec,nosuid,size=64m`).
+   - The host Docker socket (`/var/run/docker.sock`) is **never** exposed to container processes.
+   - Containers are automatically destroyed upon completion (`--rm`).
+
+> *For the complete technical specification, see [docs/DOCKER_ARCHITECTURE.md](file:///c:/Users/chanu/OneDrive/Desktop/new%20Testpilot/docs/DOCKER_ARCHITECTURE.md).*
 
 ---
 

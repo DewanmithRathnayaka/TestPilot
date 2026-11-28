@@ -1,8 +1,8 @@
 # TestPilot – Automated Software Testing Platform
 
-[![Project Status: Day 7 Complete](https://img.shields.io/badge/Status-Day%207%20Static%20AST%20Analysis%20Complete-brightgreen.svg)](#)
+[![Project Status: Day 8 Complete](https://img.shields.io/badge/Status-Day%208%20Docker%20Architecture%20Complete-brightgreen.svg)](#)
 [![Python](https://img.shields.io/badge/Backend-FastAPI%20%7C%20Python%203.12-brightgreen.svg)](#)
-[![Security](https://img.shields.io/badge/Security-Zip%20Slip%20Guard%20%7C%20Argon2id%20%7C%20JWT%20%7C%20Pure%20Static%20AST-blue.svg)](#)
+[![Security](https://img.shields.io/badge/Security-Zip%20Slip%20Guard%20%7C%20Argon2id%20%7C%20JWT%20%7C%20Docker%20Sandbox-blue.svg)](#)
 [![Database](https://img.shields.io/badge/Database-SQLite%20%7C%20SQLAlchemy%202.1-blue.svg)](#)
 [![Frontend](https://img.shields.io/badge/Frontend-React%20%7C%20TypeScript%20%7C%20Vite-blue.svg)](#)
 
@@ -83,6 +83,8 @@ TestPilot/
 │   ├── vite.config.ts
 │   └── .env
 │
+├── docs/                        <-- Technical specifications and architecture guides
+│   └── DOCKER_ARCHITECTURE.md   <-- Day 8 Docker Sandboxing & Security Specification
 ├── uploads/                     <-- Secure internal project storage (ignored by Git)
 ├── testpilot.db                 <-- Local SQLite database (users & projects tables)
 ├── .gitignore                   <-- Clean version control exclusions
@@ -90,8 +92,8 @@ TestPilot/
 ├── README.md                    <-- This documentation
 ├── REQUIREMENTS.md              <-- Functional (FR-01..11) & Non-Functional (NFR-01..17) Specs
 ├── ARCHITECTURE.md              <-- Architecture blueprints and Mermaid workflow
-├── DEVELOPMENT_PROGRESS.md      <-- 21-Day milestone tracker (Days 1–7 Complete)
-└── DECISIONS.md                 <-- Architectural Decision Records (ADRs 001–014)
+├── DEVELOPMENT_PROGRESS.md      <-- 21-Day milestone tracker (Days 1–8 Complete)
+└── DECISIONS.md                 <-- Architectural Decision Records (ADRs 001–015)
 ```
 
 ---
@@ -131,5 +133,6 @@ python backend/test_analysis.py
 ## 📖 5. Documentation Index
 - [REQUIREMENTS.md](file:///c:/Users/chanu/OneDrive/Desktop/new%20Testpilot/REQUIREMENTS.md): Functional and Non-Functional Requirements.
 - [ARCHITECTURE.md](file:///c:/Users/chanu/OneDrive/Desktop/new%20Testpilot/ARCHITECTURE.md): System architecture, sequence diagram, and security sandbox model.
-- [DEVELOPMENT_PROGRESS.md](file:///c:/Users/chanu/OneDrive/Desktop/new%20Testpilot/DEVELOPMENT_PROGRESS.md): 21-Day progress tracker (Days 1–7 Complete).
-- [DECISIONS.md](file:///c:/Users/chanu/OneDrive/Desktop/new%20Testpilot/DECISIONS.md): Architectural Decision Records (ADRs 001–014).
+- [DOCKER_ARCHITECTURE.md](file:///c:/Users/chanu/OneDrive/Desktop/new%20Testpilot/docs/DOCKER_ARCHITECTURE.md): Docker execution sandbox and security specification.
+- [DEVELOPMENT_PROGRESS.md](file:///c:/Users/chanu/OneDrive/Desktop/new%20Testpilot/DEVELOPMENT_PROGRESS.md): 21-Day progress tracker (Days 1–8 Complete).
+- [DECISIONS.md](file:///c:/Users/chanu/OneDrive/Desktop/new%20Testpilot/DECISIONS.md): Architectural Decision Records (ADRs 001–015).

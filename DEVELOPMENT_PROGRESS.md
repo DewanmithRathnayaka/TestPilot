@@ -9,7 +9,7 @@ This document tracks daily milestones, completed objectives, and upcoming phases
 | Week | Focus Area | Status |
 |---|---|---|
 | **Week 1 (Days 1–7)** | Foundations, Architecture, Auth, Database & Upload Pipeline | 🟢 Completed (Days 1–7 Complete) |
-| **Week 2 (Days 8–14)** | Docker Sandboxing, Pytest Engine & Result Processing | ⚪ Next Phase |
+| **Week 2 (Days 8–14)** | Docker Sandboxing, Pytest Engine & Result Processing | 🟡 In Progress (Day 8 Complete) |
 | **Week 3 (Days 15–21)** | Frontend Dashboard, PDF Reporting & Final Hardening | ⚪ Pending |
 
 ---
@@ -120,7 +120,25 @@ This document tracks daily milestones, completed objectives, and upcoming phases
 ---
 
 ### 📍 Week 2: Sandboxing, Pytest Execution & Result Parsing
-*(Days 8–14: Docker sandbox creation, execution watchdog, Pytest parser, execution history APIs)*
+
+- [x] **Day 8: Docker Fundamentals & Container Architecture**
+  - Mastered 16 foundational Docker concepts: Engine, daemon, images, containers, volumes, bind mounts, networking, SDK, resource limits.
+  - Formulated full 9-stage execution lifecycle (Upload -> Validation -> Extraction -> AST -> Provisioning -> Execution -> Aggregation -> Cleanup -> Persistence).
+  - Designed defense-in-depth container security model: non-root (`UID 1000`), `--network none`, CPU (0.5), memory (256MB), PIDs (100), 30s timeout watchdog, `--cap-drop ALL`, `no-new-privileges`, `--read-only` root, `tmpfs /tmp`, read-only project bind mount, and zero host Docker socket exposure.
+  - Analyzed why Docker is not an absolute hypervisor boundary and formulated multi-layered defenses.
+  - Performed non-invasive host diagnostics (`docker`, `docker compose`, `docker info`, `docker ps`, `wsl --status`, `python`, `node`, `npm`):
+    - Confirmed Python 3.12.10, Node v26.13.1, npm 11.20.0, WSL2 with Ubuntu.
+    - Diagnosed that Docker Desktop is not yet installed on host; documented step-by-step setup guide without making unauthorized system changes.
+  - Authored comprehensive architectural blueprint `docs/DOCKER_ARCHITECTURE.md`.
+  - Designed future modular components: `docker_manager.py`, `execution_service.py`, `result_parser.py`.
+  - Verified regression test pipeline: all **83/83 automated tests continue to pass with 100% success**.
+  - Verified frontend build passes cleanly with TypeScript and Vite.
+  - Maintained security boundary: **zero uploaded code was executed on the host or inside containers today**.
+
+- [ ] **Day 9: Dockerfile & Base Image Creation for Test Execution**
+  - Create secure multi-stage `Dockerfile` for Python test runner.
+  - Pre-install pinned Pytest version and dependencies.
+  - Configure unprivileged user (`UID 1000`) and working directory.
 
 ---
 
