@@ -24,6 +24,7 @@ except ImportError:
     NotFound = Exception
 
 from app.core.config import settings
+from app.core.docker_config import DockerSandboxSecurityConfig, default_sandbox_config
 from app.schemas.docker_schemas import DockerHealthResponse, SafeContainerRunResult
 
 logger = logging.getLogger("testpilot.docker_manager")
@@ -55,12 +56,17 @@ class DockerManager:
     Supports dependency-injected client for mock testing.
     """
 
-    def __init__(self, client: Optional[Any] = None):
+    def __init__(
+        self,
+        client: Optional[Any] = None,
+        config: Optional[DockerSandboxSecurityConfig] = None
+    ):
         """
-        Initializes the DockerManager with an optional client.
+        Initializes the DockerManager with an optional client and security configuration.
         If no client is supplied, connects to Docker daemon via environment.
         """
         self._client = client
+        self._config = config or default_sandbox_config
 
     def get_client(self) -> Any:
         """
@@ -121,41 +127,40 @@ class DockerManager:
     def get_security_config(self) -> Dict[str, Any]:
         """
         Constructs the comprehensive defense-in-depth container security profile.
-        All parameters enforce strict sandboxing during container creation.
+        Delegates to the validated DockerSandboxSecurityConfig instance.
         """
-        return {
-            # 1. Total network isolation: prevents data exfiltration and reverse shells
-            "network_mode": "none",
-            
-            # 2. Memory caps: prevents memory exhaustion DoS attacks
-            "mem_limit": settings.DOCKER_MEMORY_LIMIT,
-            "memswap_limit": settings.DOCKER_MEMORY_LIMIT,
-            
-            # 3. CPU caps: limits execution to a fraction of a CPU core
-            "cpu_quota": settings.DOCKER_CPU_QUOTA,
-            "cpu_period": settings.DOCKER_CPU_PERIOD,
-            
-            # 4. PID limit: prevents fork-bombs from spawning infinite processes
-            "pids_limit": settings.DOCKER_PIDS_LIMIT,
-            
-            # 5. Non-root user: container runs as UID 1000
-            "user": "1000:1000",
-            
-            # 6. Privilege reduction: drop all Linux capabilities
-            "cap_drop": ["ALL"],
-            
-            # 7. No privilege escalation: blocks setuid binaries
-            "security_opt": ["no-new-privileges"],
-            
-            # 8. Filesystem immutability: root container filesystem is read-only
-            "read_only": True,
-            
-            # 9. Minimal ephemeral scratch space: in-memory non-executable /tmp
-            "tmpfs": {"/tmp": "rw,noexec,nosuid,size=64m"},
-            
-            # 10. Explicitly disable privileged mode
-            "privileged": False,
-        }
+        return self._config.to_docker_kwargs()
+
+    def _validate_volume_mounts(self, volumes: Dict[str, Any]) -> None:
+        """
+        Validates volume mounts to prevent container breakout and host file compromise.
+        Enforces:
+        - Never mount the Docker socket (/var/run/docker.sock)
+        - Never mount sensitive host paths (.env, database, system folders)
+        - Enforce read-only ('ro') mode on all bind mounts
+        """
+        for host_path_str, mount_spec in volumes.items():
+            norm_host = str(host_path_str).replace("\\", "/").lower()
+            if "docker.sock" in norm_host:
+                raise ContainerExecutionError(
+                    "Security Violation: Mounting the Docker socket is strictly prohibited."
+                )
+            if ".env" in norm_host or "testpilot.db" in norm_host:
+                raise ContainerExecutionError(
+                    f"Security Violation: Mounting sensitive application file '{host_path_str}' is forbidden."
+                )
+
+            # Check mount mode
+            mode = "ro"
+            if isinstance(mount_spec, dict):
+                mode = mount_spec.get("mode", "ro")
+            elif isinstance(mount_spec, str):
+                mode = mount_spec
+
+            if mode != "ro":
+                raise ContainerExecutionError(
+                    f"Security Violation: All sandbox volume mounts must be read-only ('ro'). Got mode '{mode}'."
+                )
 
     def create_sandbox_container(
         self,
@@ -165,18 +170,20 @@ class DockerManager:
     ) -> Any:
         """
         Creates a disposable, heavily restricted container in stopped state.
+        Validates volume mounts and injects defense-in-depth security flags.
         Does NOT start the container.
         """
         client = self.get_client()
-        target_image = image or settings.DOCKER_RUNNER_IMAGE
+        target_image = image or self._config.runner_image
 
         if not self.check_image_exists(target_image):
             raise RunnerImageNotFoundError(
                 f"Required runner image '{target_image}' was not found in local Docker cache."
             )
 
-        sec_config = self.get_security_config()
         volumes = extra_volumes or {}
+        self._validate_volume_mounts(volumes)
+        sec_config = self.get_security_config()
 
         try:
             container = client.containers.create(
@@ -188,6 +195,8 @@ class DockerManager:
             logger.info(f"Created sandbox container: {container.id[:12]}")
             return container
         except Exception as e:
+            if isinstance(e, DockerManagerError):
+                raise
             logger.error(f"Failed to create sandbox container: {type(e).__name__}: {str(e)}")
             raise ContainerExecutionError(f"Container creation failed: {str(e)}")
 
@@ -209,7 +218,7 @@ class DockerManager:
         Waits for a container to terminate, enforcing a watchdog timeout.
         Returns: (exit_code, timed_out)
         """
-        max_wait = timeout or settings.DOCKER_EXECUTION_TIMEOUT
+        max_wait = timeout or self._config.execution_timeout
 
         try:
             # Docker SDK wait() supports a timeout parameter in seconds
@@ -306,7 +315,7 @@ class DockerManager:
 
         return SafeContainerRunResult(
             container_id=container_id_short,
-            image=settings.DOCKER_RUNNER_IMAGE,
+            image=self._config.runner_image,
             command=test_cmd,
             exit_code=exit_code,
             stdout=stdout,
@@ -322,24 +331,25 @@ class DockerManager:
         """
         docker_ok, msg = self.check_docker_availability()
         runner_ok = False
+        target_img = self._config.runner_image
         if docker_ok:
-            runner_ok = self.check_image_exists()
+            runner_ok = self.check_image_exists(target_img)
 
         if not docker_ok:
             status_str = "docker_unavailable"
             status_msg = "Docker daemon is not running or unreachable on the host system."
         elif not runner_ok:
             status_str = "image_missing"
-            status_msg = f"Docker is running, but trusted runner image '{settings.DOCKER_RUNNER_IMAGE}' is not built yet."
+            status_msg = f"Docker is running, but trusted runner image '{target_img}' is not built yet."
         else:
             status_str = "operational"
-            status_msg = f"Docker daemon is active and runner image '{settings.DOCKER_RUNNER_IMAGE}' is ready."
+            status_msg = f"Docker daemon is active and runner image '{target_img}' is ready."
 
         return DockerHealthResponse(
             docker_available=docker_ok,
             daemon_responsive=docker_ok,
             runner_image_available=runner_ok,
-            runner_image_tag=settings.DOCKER_RUNNER_IMAGE,
+            runner_image_tag=target_img,
             status=status_str,
             message=status_msg,
         )

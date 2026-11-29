@@ -165,10 +165,31 @@ This document tracks daily milestones, completed objectives, and upcoming phases
   - Verified frontend build passes cleanly.
   - Maintained security boundary: **zero student code was executed on host or inside containers**.
 
-- [ ] **Day 10: Pytest Execution Engine & Sandbox Integration**
-  - Implement dynamic test job execution pipeline.
+- [x] **Day 10: Docker Sandbox Security & Hardening**
+  - Designed and implemented centralized security configuration (`app/core/docker_config.py`):
+    - Validated Pydantic model `DockerSandboxSecurityConfig` with strict field validators.
+    - Prevents security setting degradation (rejects `privileged=True`, non-`none` network modes, and `root` user).
+    - Hardens resource quotas: memory (128 MB), swap (128 MB), CPU quota (0.5 core), PIDs (64), and execution watchdog (10s).
+  - Strengthened `DockerManager` with active volume mount validation:
+    - Explicitly blocks `/var/run/docker.sock` to prevent host daemon takeover.
+    - Explicitly blocks mounting sensitive host files (`.env`, `testpilot.db`).
+    - Enforces read-only (`ro`) mode on all container bind mounts.
+  - Authored comprehensive threat model & security specification in `docs/SECURITY.md`:
+    - Evaluated 11 critical threat vectors (malicious code, loops, OOM, fork bombs, filesystem traversal, network exfiltration, secrets theft, multi-tenant tampering, Zip Slip, malicious dependencies, container leaks).
+    - Documented container security verification status matrix distinguishing mock-verified vs live-verified controls.
+    - Analyzed shared-kernel container boundaries vs hardware hypervisors and documented future mitigations (gVisor, Kata).
+  - Built automated sandbox security verification suite (`backend/test_sandbox_security.py`):
+    - 20 comprehensive unit tests verifying actual generated Docker kwargs and validator rejections.
+  - Full automated regression test pipeline passing:
+    - **125 / 125 automated tests passing with 100% success rate**.
+  - Database records preserved (45 users, 39 projects).
+  - Maintained security boundary: **zero student code was executed on host or inside containers**.
+
+- [ ] **Day 11: Pytest Execution Engine & Sandbox Integration**
+  - Implement dynamic test job execution pipeline (`execution_service.py`).
   - Mount project files read-only into `/workspace:ro`.
   - Execute `pytest --json-report` within container timeout.
+  - Parse execution exit codes and raw logs.
 
 ---
 

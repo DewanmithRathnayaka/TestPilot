@@ -21,6 +21,7 @@ This document records the foundational architectural and technical decisions mad
 - [ADR-014: Pure Static AST Inspection and Test Candidate Discovery](#adr-014-pure-static-ast-inspection-and-test-candidate-discovery)
 - [ADR-015: Ephemeral Container Sandboxing Architecture for Untrusted Test Execution](#adr-015-ephemeral-container-sandboxing-architecture-for-untrusted-test-execution)
 - [ADR-016: Docker Container Manager Service and Trusted Runner Specification](#adr-016-docker-container-manager-service-and-trusted-runner-specification)
+- [ADR-017: Centralized Container Security Configuration and Active Mount Hardening](#adr-017-centralized-container-security-configuration-and-active-mount-hardening)
 
 ---
 
@@ -93,3 +94,22 @@ This document records the foundational architectural and technical decisions mad
   - Define `docker/runner/Dockerfile` with pinned `python:3.11-slim-bookworm`, `pytest==8.1.1`, and `pytest-json-report==1.5.0`.
   - Expose safe health diagnostics at `GET /api/docker/health` without exposing daemon socket details or creating containers during health checks.
 - **Consequences:** Modular, testable, and highly secure container orchestration layer completely decoupled from HTTP route handlers.
+
+---
+
+## ADR-017: Centralized Container Security Configuration and Active Mount Hardening
+- **Status:** Accepted (Day 10)
+- **Context:** Scattering container security flags across service functions risks security degradation, inconsistent limit enforcement, or accidental parameter overriding by route handlers. Additionally, bind mounts represent a primary vector for container breakout and host compromise if sensitive files or the Docker socket are mounted.
+- **Decision:**
+  - Consolidate all container security parameters into a dedicated, validated Pydantic model (`app/core/docker_config.py: DockerSandboxSecurityConfig`).
+  - Implement strict Pydantic field validators that reject unsafe configurations at runtime:
+    - Rejects `network_mode` other than `"none"`.
+    - Rejects `privileged=True`.
+    - Rejects `user="root"` or UID `0`.
+    - Enforces bounded `pids_limit` (10–256) and `execution_timeout` (1–60s).
+  - Implement active volume mount validation in `DockerManager._validate_volume_mounts`:
+    - Blocks `/var/run/docker.sock` explicitly.
+    - Blocks sensitive application files (`.env`, `testpilot.db`).
+    - Enforces read-only (`ro`) mode on all bind mounts.
+  - Document the full threat model in `docs/SECURITY.md` covering 11 critical threat vectors.
+- **Consequences:** Enforced defense-in-depth where security restrictions cannot be weakened by API consumers, and volume breakout attempts are rejected before container creation.

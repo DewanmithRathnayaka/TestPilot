@@ -182,7 +182,7 @@ Because user code is inherently untrusted, the execution environment implements 
    - The host Docker socket (`/var/run/docker.sock`) is **never** exposed to container processes.
    - Containers are automatically destroyed upon completion (`--rm`).
 
-> *For the complete technical specification, see [docs/DOCKER_ARCHITECTURE.md](file:///c:/Users/chanu/OneDrive/Desktop/new%20Testpilot/docs/DOCKER_ARCHITECTURE.md).*
+> *For the complete technical specifications, see [docs/DOCKER_ARCHITECTURE.md](file:///c:/Users/chanu/OneDrive/Desktop/new%20Testpilot/docs/DOCKER_ARCHITECTURE.md) and [docs/SECURITY.md](file:///c:/Users/chanu/OneDrive/Desktop/new%20Testpilot/docs/SECURITY.md).*
 
 ---
 

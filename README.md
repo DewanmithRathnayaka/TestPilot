@@ -1,8 +1,8 @@
 # TestPilot – Automated Software Testing Platform
 
-[![Project Status: Day 9 Complete](https://img.shields.io/badge/Status-Day%209%20Docker%20Manager%20Complete-brightgreen.svg)](#)
+[![Project Status: Day 10 Complete](https://img.shields.io/badge/Status-Day%2010%20Sandbox%20Security%20Hardened-brightgreen.svg)](#)
 [![Python](https://img.shields.io/badge/Backend-FastAPI%20%7C%20Python%203.12-brightgreen.svg)](#)
-[![Security](https://img.shields.io/badge/Security-Zip%20Slip%20Guard%20%7C%20Argon2id%20%7C%20JWT%20%7C%20Docker%20Manager-blue.svg)](#)
+[![Security](https://img.shields.io/badge/Security-Zip%20Slip%20Guard%20%7C%20Argon2id%20%7C%20Hardened%20Sandbox-blue.svg)](#)
 [![Database](https://img.shields.io/badge/Database-SQLite%20%7C%20SQLAlchemy%202.1-blue.svg)](#)
 [![Frontend](https://img.shields.io/badge/Frontend-React%20%7C%20TypeScript%20%7C%20Vite-blue.svg)](#)
 
@@ -73,6 +73,7 @@ TestPilot/
 │   ├── test_upload.py           <-- Day 6 secure upload test suite (17 tests)
 │   ├── test_analysis.py         <-- Day 7 AST static analysis test suite (29 tests)
 │   ├── test_docker.py           <-- Day 9 Docker manager test suite (22 tests)
+│   ├── test_sandbox_security.py <-- Day 10 Sandbox security verification test suite (20 tests)
 │   └── .env.example
 │
 ├── docker/                      <-- Docker runner environments
@@ -92,7 +93,8 @@ TestPilot/
 │   └── .env
 │
 ├── docs/                        <-- Technical specifications and architecture guides
-│   └── DOCKER_ARCHITECTURE.md   <-- Day 8 Docker Sandboxing & Security Specification
+│   ├── DOCKER_ARCHITECTURE.md   <-- Day 8 Docker Sandboxing & Security Specification
+│   └── SECURITY.md              <-- Day 10 Threat Model & Hardening Specification
 ├── uploads/                     <-- Secure internal project storage (ignored by Git)
 ├── testpilot.db                 <-- Local SQLite database (users & projects tables)
 ├── .gitignore                   <-- Clean version control exclusions
@@ -100,8 +102,8 @@ TestPilot/
 ├── README.md                    <-- This documentation
 ├── REQUIREMENTS.md              <-- Functional (FR-01..11) & Non-Functional (NFR-01..17) Specs
 ├── ARCHITECTURE.md              <-- Architecture blueprints and Mermaid workflow
-├── DEVELOPMENT_PROGRESS.md      <-- 21-Day milestone tracker (Days 1–9 Complete)
-└── DECISIONS.md                 <-- Architectural Decision Records (ADRs 001–016)
+├── DEVELOPMENT_PROGRESS.md      <-- 21-Day milestone tracker (Days 1–10 Complete)
+└── DECISIONS.md                 <-- Architectural Decision Records (ADRs 001–017)
 ```
 
 ---
@@ -128,7 +130,7 @@ npm run dev
 ```
 - Frontend Dashboard: `http://localhost:5173`
 
-### Running the Full Automated Test Pipeline (105 Tests)
+### Running the Full Automated Test Pipeline (125 Tests)
 ```bash
 python backend/test_api.py
 python backend/test_database.py
@@ -136,6 +138,7 @@ python backend/test_auth.py
 python backend/test_upload.py
 python backend/test_analysis.py
 python backend/test_docker.py
+python backend/test_sandbox_security.py
 ```
 
 ---
@@ -143,6 +146,7 @@ python backend/test_docker.py
 ## 📖 5. Documentation Index
 - [REQUIREMENTS.md](file:///c:/Users/chanu/OneDrive/Desktop/new%20Testpilot/REQUIREMENTS.md): Functional and Non-Functional Requirements.
 - [ARCHITECTURE.md](file:///c:/Users/chanu/OneDrive/Desktop/new%20Testpilot/ARCHITECTURE.md): System architecture, sequence diagram, and security sandbox model.
-- [DOCKER_ARCHITECTURE.md](file:///c:/Users/chanu/OneDrive/Desktop/new%20Testpilot/docs/DOCKER_ARCHITECTURE.md): Docker execution sandbox and security specification.
-- [DEVELOPMENT_PROGRESS.md](file:///c:/Users/chanu/OneDrive/Desktop/new%20Testpilot/DEVELOPMENT_PROGRESS.md): 21-Day progress tracker (Days 1–9 Complete).
-- [DECISIONS.md](file:///c:/Users/chanu/OneDrive/Desktop/new%20Testpilot/DECISIONS.md): Architectural Decision Records (ADRs 001–016).
+- [DOCKER_ARCHITECTURE.md](file:///c:/Users/chanu/OneDrive/Desktop/new%20Testpilot/docs/DOCKER_ARCHITECTURE.md): Docker execution sandbox and architecture specification.
+- [SECURITY.md](file:///c:/Users/chanu/OneDrive/Desktop/new%20Testpilot/docs/SECURITY.md): Threat model, sandbox hardening matrix, and verification status.
+- [DEVELOPMENT_PROGRESS.md](file:///c:/Users/chanu/OneDrive/Desktop/new%20Testpilot/DEVELOPMENT_PROGRESS.md): 21-Day progress tracker (Days 1–10 Complete).
+- [DECISIONS.md](file:///c:/Users/chanu/OneDrive/Desktop/new%20Testpilot/DECISIONS.md): Architectural Decision Records (ADRs 001–017).
