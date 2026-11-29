@@ -135,10 +135,40 @@ This document tracks daily milestones, completed objectives, and upcoming phases
   - Verified frontend build passes cleanly with TypeScript and Vite.
   - Maintained security boundary: **zero uploaded code was executed on the host or inside containers today**.
 
-- [ ] **Day 9: Dockerfile & Base Image Creation for Test Execution**
-  - Create secure multi-stage `Dockerfile` for Python test runner.
-  - Pre-install pinned Pytest version and dependencies.
-  - Configure unprivileged user (`UID 1000`) and working directory.
+- [x] **Day 9: Docker Container Manager Implementation**
+  - Added official Docker SDK for Python (`docker>=7.0.0,<8.0.0`) to `backend/requirements.txt` and verified in `.venv`.
+  - Created trusted minimal runner Dockerfile (`docker/runner/Dockerfile`):
+    - Uses pinned `python:3.11-slim-bookworm` base image.
+    - Configures unprivileged `sandboxuser` (`UID/GID 1000`).
+    - Pre-installs pinned testing packages (`pytest==8.1.1`, `pytest-json-report==1.5.0`).
+    - Configures working directory `/workspace` with unprivileged ownership.
+    - Sets default diagnostic echo command (`python -c "print('TestPilot Docker Runner Ready')"`).
+    - Excludes student files, secrets, and Docker socket.
+  - Implemented Docker Container Manager service (`app/services/docker_manager.py`):
+    - Daemon connectivity probe via `ping()`.
+    - Local runner image presence detection (`images.get()`).
+    - Full security configuration injection (`--network none`, `mem_limit=128m`, `pids_limit=64`, `user=1000:1000`, `cap_drop=ALL`, `security_opt=no-new-privileges`, `read_only=True`, `tmpfs=/tmp`).
+    - Safe container lifecycle operations: `create_sandbox_container`, `start_container`, `wait_for_completion`, `get_container_logs`, `stop_container`, and `remove_container`.
+    - Execution watchdog timer terminating hanging containers on timeout.
+    - Guaranteed cleanup in `finally` block preventing container leaks.
+  - Defined Pydantic schemas (`app/schemas/docker_schemas.py`):
+    - `DockerHealthResponse` (non-sensitive status report).
+    - `SafeContainerRunResult` (exit code, logs, duration, cleanup confirmation).
+  - Implemented safe diagnostic endpoint (`app/api/docker_routes.py`):
+    - `GET /api/docker/health` returning daemon status without starting containers or exposing internal paths.
+  - Built comprehensive automated test suite (`backend/test_docker.py`):
+    - Verified all 22 mock and diagnostic tests covering lifecycle, timeouts, cleanup, security profile, and health endpoint.
+    - Separated mock tests from live daemon checks.
+  - Ran complete test regression pipeline across Days 3–9:
+    - **105 / 105 automated tests passing with 100% success rate**.
+  - Preserved database records (39 users, 34 projects).
+  - Verified frontend build passes cleanly.
+  - Maintained security boundary: **zero student code was executed on host or inside containers**.
+
+- [ ] **Day 10: Pytest Execution Engine & Sandbox Integration**
+  - Implement dynamic test job execution pipeline.
+  - Mount project files read-only into `/workspace:ro`.
+  - Execute `pytest --json-report` within container timeout.
 
 ---
 

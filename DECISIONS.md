@@ -20,6 +20,7 @@ This document records the foundational architectural and technical decisions mad
 - [ADR-013: Defense-in-Depth ZIP Extraction and Static Project Validation](#adr-013-defense-in-depth-zip-extraction-and-static-project-validation)
 - [ADR-014: Pure Static AST Inspection and Test Candidate Discovery](#adr-014-pure-static-ast-inspection-and-test-candidate-discovery)
 - [ADR-015: Ephemeral Container Sandboxing Architecture for Untrusted Test Execution](#adr-015-ephemeral-container-sandboxing-architecture-for-untrusted-test-execution)
+- [ADR-016: Docker Container Manager Service and Trusted Runner Specification](#adr-016-docker-container-manager-service-and-trusted-runner-specification)
 
 ---
 
@@ -71,3 +72,24 @@ This document records the foundational architectural and technical decisions mad
     7. **Daemon Protection:** The host Docker socket (`/var/run/docker.sock`) is never mounted or exposed to containers.
     8. **Lifecycle Cleanup:** Containers are automatically destroyed (`--rm`) upon test completion.
 - **Consequences:** Near-instant container initialization (< 1 second) combined with defense-in-depth security that mitigates container escape and host exploitation risks.
+
+---
+
+## ADR-016: Docker Container Manager Service and Trusted Runner Specification
+- **Status:** Accepted (Day 9)
+- **Context:** To interact with Docker Engine programmatically from FastAPI without messy CLI shell invocations or security risks, a decoupled service layer is required. Furthermore, containers must run using an immutable, pre-compiled trusted runner image rather than building custom images with user-supplied packages.
+- **Decision:**
+  - Standardize on the official `docker` Python SDK (`docker>=7.0.0`) for container lifecycle operations.
+  - Encapsulate all Docker operations in `app/services/docker_manager.py` with dependency-injected client support for mock testing.
+  - Implement conservative development security restrictions:
+    - `network_mode="none"`
+    - `mem_limit="128m"`, `memswap_limit="128m"`
+    - `pids_limit=64`
+    - `cpu_quota=50000`, `cpu_period=100000` (0.5 CPU)
+    - `user="1000:1000"` (unprivileged `sandboxuser`)
+    - `cap_drop=["ALL"]`, `security_opt=["no-new-privileges"]`
+    - `read_only=True` root with restricted `/tmp` tmpfs
+  - Enforce guaranteed container removal inside `finally` blocks to prevent dangling containers.
+  - Define `docker/runner/Dockerfile` with pinned `python:3.11-slim-bookworm`, `pytest==8.1.1`, and `pytest-json-report==1.5.0`.
+  - Expose safe health diagnostics at `GET /api/docker/health` without exposing daemon socket details or creating containers during health checks.
+- **Consequences:** Modular, testable, and highly secure container orchestration layer completely decoupled from HTTP route handlers.

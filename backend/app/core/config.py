@@ -32,6 +32,14 @@ class Settings(BaseModel):
         "http://localhost:3000",
         "http://127.0.0.1:3000",
     ]
+    
+    # Docker Sandboxing & Execution Settings (Day 9)
+    DOCKER_RUNNER_IMAGE: str = os.getenv("DOCKER_RUNNER_IMAGE", "testpilot-runner:latest")
+    DOCKER_EXECUTION_TIMEOUT: int = int(os.getenv("DOCKER_EXECUTION_TIMEOUT", "10"))
+    DOCKER_MEMORY_LIMIT: str = os.getenv("DOCKER_MEMORY_LIMIT", "128m")
+    DOCKER_CPU_QUOTA: int = int(os.getenv("DOCKER_CPU_QUOTA", "50000"))  # 0.5 CPU (50,000 / 100,000)
+    DOCKER_CPU_PERIOD: int = int(os.getenv("DOCKER_CPU_PERIOD", "100000"))
+    DOCKER_PIDS_LIMIT: int = int(os.getenv("DOCKER_PIDS_LIMIT", "64"))
 
 
 settings = Settings()

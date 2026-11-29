@@ -33,7 +33,8 @@ The system is organized into three primary tiers:
 |                                                                       |
 |  [ Routers & Middleware ]                                             |
 |  ├── Auth Router (JWT / OAuth2 Password Bearer)                       |
-|  ├── Project Router (ZIP Uploads, Structure Validator)                |
+|  ├── Project Router (ZIP Uploads, Structure Validator, AST Analysis) |
+|  ├── Docker Router (Daemon Diagnostics & Health Checks)               |
 |  ├── Test Execution Router (Docker Invocation, Job Tracker)           |
 |  └── Report Router (ReportLab PDF Generation)                         |
 |                                                                       |
