@@ -67,6 +67,34 @@ interface ProjectAnalysisResponse {
   analysis_timestamp: string;
 }
 
+interface TestCaseResult {
+  nodeid: string;
+  name: string;
+  file: string;
+  outcome: string;
+  duration_seconds: number;
+  failure_message: string | null;
+  traceback: string | null;
+}
+
+interface TestExecutionResponse {
+  project_id: number;
+  project_name: string;
+  status: string;
+  exit_code: number;
+  total_tests: number;
+  passed: number;
+  failed: number;
+  skipped: number;
+  errors: number;
+  duration_seconds: number;
+  test_cases: TestCaseResult[];
+  raw_stdout: string;
+  raw_stderr: string;
+  error_message: string | null;
+  executed_at: string;
+}
+
 export default function App() {
   // System status state
   const [health, setHealth] = useState<HealthData | null>(null);
@@ -103,6 +131,13 @@ export default function App() {
   const [analysisResults, setAnalysisResults] = useState<Record<number, ProjectAnalysisResponse>>({});
   const [analysisErrors, setAnalysisErrors] = useState<Record<number, string>>({});
   const [activeAnalysisModal, setActiveAnalysisModal] = useState<ProjectAnalysisResponse | null>(null);
+
+  // Day 11 Pytest Execution State
+  const [runningProjectId, setRunningProjectId] = useState<number | null>(null);
+  const [executionResults, setExecutionResults] = useState<Record<number, TestExecutionResponse>>({});
+  const [executionErrors, setExecutionErrors] = useState<Record<number, string>>({});
+  const [activeExecutionModal, setActiveExecutionModal] = useState<TestExecutionResponse | null>(null);
+  const [executionTab, setExecutionTab] = useState<'tests' | 'stdout' | 'stderr'>('tests');
 
   // Check backend health
   const checkBackendStatus = async () => {
@@ -327,6 +362,11 @@ export default function App() {
         delete copy[id];
         return copy;
       });
+      setExecutionResults((prev) => {
+        const copy = { ...prev };
+        delete copy[id];
+        return copy;
+      });
     } catch (err: unknown) {
       alert(`Deletion failed: ${err instanceof Error ? err.message : err}`);
     }
@@ -360,6 +400,38 @@ export default function App() {
       setAnalysisErrors((prev) => ({ ...prev, [projectId]: msg }));
     } finally {
       setAnalyzingProjectId(null);
+    }
+  };
+
+  // Handle Day 11 Pytest Execution
+  const handleRunTests = async (projectId: number) => {
+    if (!token) return;
+    setRunningProjectId(projectId);
+    setExecutionErrors((prev) => ({ ...prev, [projectId]: '' }));
+
+    try {
+      const res = await fetch(API_ENDPOINTS.PROJECT_RUN_TESTS(projectId), {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+
+      const data: TestExecutionResponse = await res.json();
+      if (!res.ok) {
+        throw new Error((data as unknown as { detail?: string }).detail || `Execution failed with HTTP ${res.status}`);
+      }
+
+      setExecutionResults((prev) => ({ ...prev, [projectId]: data }));
+      setActiveExecutionModal(data);
+      setExecutionTab('tests');
+      // Refresh project list so status is synced to 'Tested'
+      fetchProjects(token);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err);
+      setExecutionErrors((prev) => ({ ...prev, [projectId]: msg }));
+    } finally {
+      setRunningProjectId(null);
     }
   };
 
@@ -679,6 +751,23 @@ export default function App() {
                           </div>
                         )}
 
+                        {/* Day 11 Pytest Execution Preview if available */}
+                        {executionResults[proj.id] && (
+                          <div className="execution-summary-pill">
+                            <span>⚡ Tests: {executionResults[proj.id].passed}/{executionResults[proj.id].total_tests} passed</span>
+                            <span>•</span>
+                            <span className={executionResults[proj.id].status === 'success' ? 'text-success' : 'text-danger'}>
+                              {executionResults[proj.id].status.toUpperCase()} ({executionResults[proj.id].duration_seconds}s)
+                            </span>
+                          </div>
+                        )}
+
+                        {executionErrors[proj.id] && (
+                          <div className="status-badge error" style={{ margin: '0.4rem 0', padding: '4px 8px', fontSize: '0.75rem' }}>
+                            {executionErrors[proj.id]}
+                          </div>
+                        )}
+
                         <div className="project-card-footer">
                           <div className="meta-info">
                             <span className="lang-tag">🐍 {proj.language}</span>
@@ -687,6 +776,26 @@ export default function App() {
                             </span>
                           </div>
                           <div className="card-actions">
+                            <button
+                              onClick={() => handleRunTests(proj.id)}
+                              className="btn-run-tests"
+                              disabled={runningProjectId === proj.id}
+                              title="Execute Pytest in isolated Docker sandbox"
+                            >
+                              {runningProjectId === proj.id ? '⚡ Running...' : '▶ Run Tests'}
+                            </button>
+                            {executionResults[proj.id] && (
+                              <button
+                                onClick={() => {
+                                  setActiveExecutionModal(executionResults[proj.id]);
+                                  setExecutionTab('tests');
+                                }}
+                                className="btn-view-execution"
+                                title="View Pytest execution results"
+                              >
+                                🧪 Results
+                              </button>
+                            )}
                             <button
                               onClick={() => handleAnalyzeProject(proj.id)}
                               className="btn-analyze"
@@ -857,13 +966,172 @@ export default function App() {
                 </div>
               </div>
             )}
+
+            {/* Day 11: Pytest Execution Results Modal */}
+            {activeExecutionModal && (
+              <div className="modal-backdrop" onClick={() => setActiveExecutionModal(null)}>
+                <div className="modal-card modal-execution" onClick={(e) => e.stopPropagation()}>
+                  <div className="modal-header">
+                    <div>
+                      <span className="project-id-tag">Project #{activeExecutionModal.project_id}</span>
+                      <h3>Pytest Execution Results: {activeExecutionModal.project_name}</h3>
+                      <span className="sub-tag">Executed in Hardened Docker Container Sandbox</span>
+                    </div>
+                    <button className="btn-close" onClick={() => setActiveExecutionModal(null)}>✕</button>
+                  </div>
+
+                  <div className="modal-body">
+                    {/* Execution Status Banner */}
+                    <div className="analysis-status-banner">
+                      <div>
+                        <strong>Execution Status:</strong>{' '}
+                        <span className={`status-pill ${
+                          activeExecutionModal.status === 'success' ? 'status-valid' :
+                          activeExecutionModal.status === 'failed' ? 'status-invalid' : 'outcome-error'
+                        }`}>
+                          {activeExecutionModal.status.toUpperCase()} (Exit Code: {activeExecutionModal.exit_code})
+                        </span>
+                      </div>
+                      <span className="sub-tag">
+                        Executed at {new Date(activeExecutionModal.executed_at).toLocaleTimeString()}
+                      </span>
+                    </div>
+
+                    {/* Docker Unavailable Diagnostic Warning */}
+                    {activeExecutionModal.status === 'docker_unavailable' && (
+                      <div className="status-badge error" style={{ margin: '0.75rem 0' }}>
+                        <strong>⚠️ Docker Sandbox Unavailable:</strong> {activeExecutionModal.error_message || 'Docker daemon is not running on this host. Uploaded code is strictly prevented from executing on the host machine for security.'}
+                      </div>
+                    )}
+
+                    {/* Execution Metrics Grid */}
+                    <div className="modal-metrics-grid">
+                      <div className="metric-box">
+                        <span className="metric-label">Total Tests</span>
+                        <span className="metric-value">🧪 {activeExecutionModal.total_tests}</span>
+                      </div>
+                      <div className="metric-box">
+                        <span className="metric-label">Passed</span>
+                        <span className="metric-value" style={{ color: '#34d399' }}>✅ {activeExecutionModal.passed}</span>
+                      </div>
+                      <div className="metric-box">
+                        <span className="metric-label">Failed</span>
+                        <span className="metric-value" style={{ color: activeExecutionModal.failed > 0 ? '#f87171' : '#f8fafc' }}>
+                          ❌ {activeExecutionModal.failed}
+                        </span>
+                      </div>
+                      <div className="metric-box">
+                        <span className="metric-label">Skipped</span>
+                        <span className="metric-value" style={{ color: activeExecutionModal.skipped > 0 ? '#fbbf24' : '#f8fafc' }}>
+                          ⚠️ {activeExecutionModal.skipped}
+                        </span>
+                      </div>
+                      <div className="metric-box highlight">
+                        <span className="metric-label">Execution Time</span>
+                        <span className="metric-value">⚡ {activeExecutionModal.duration_seconds}s</span>
+                      </div>
+                    </div>
+
+                    {/* Tabs Navigation */}
+                    <div className="tabs-nav">
+                      <button
+                        className={`tab-btn ${executionTab === 'tests' ? 'active' : ''}`}
+                        onClick={() => setExecutionTab('tests')}
+                      >
+                        🧪 Test Cases ({activeExecutionModal.test_cases.length})
+                      </button>
+                      <button
+                        className={`tab-btn ${executionTab === 'stdout' ? 'active' : ''}`}
+                        onClick={() => setExecutionTab('stdout')}
+                      >
+                        📄 stdout
+                      </button>
+                      <button
+                        className={`tab-btn ${executionTab === 'stderr' ? 'active' : ''}`}
+                        onClick={() => setExecutionTab('stderr')}
+                      >
+                        ⚠️ stderr
+                      </button>
+                    </div>
+
+                    {/* Tab 1: Test Cases */}
+                    {executionTab === 'tests' && (
+                      <div className="report-section">
+                        {activeExecutionModal.test_cases.length === 0 ? (
+                          <div className="empty-state">
+                            <p>No individual test cases recorded.</p>
+                            {activeExecutionModal.error_message && (
+                              <p className="subtext">{activeExecutionModal.error_message}</p>
+                            )}
+                          </div>
+                        ) : (
+                          <div className="test-cases-list">
+                            {activeExecutionModal.test_cases.map((tc, idx) => (
+                              <div
+                                key={idx}
+                                className={`test-case-item ${tc.outcome === 'passed' ? 'passed' : tc.outcome === 'failed' ? 'failed' : ''}`}
+                              >
+                                <div className="test-case-top">
+                                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                                    <span className={`outcome-badge outcome-${tc.outcome}`}>
+                                      {tc.outcome}
+                                    </span>
+                                    <span className="test-case-name">{tc.name}</span>
+                                  </div>
+                                  <span className="test-case-duration">{tc.duration_seconds}s</span>
+                                </div>
+                                <span className="test-case-file">📁 {tc.file} ({tc.nodeid})</span>
+                                {tc.failure_message && (
+                                  <div style={{ marginTop: '0.35rem', color: '#f87171', fontSize: '0.8rem', fontWeight: 600 }}>
+                                    {tc.failure_message}
+                                  </div>
+                                )}
+                                {tc.traceback && (
+                                  <pre className="traceback-box">{tc.traceback}</pre>
+                                )}
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {/* Tab 2: Standard Output */}
+                    {executionTab === 'stdout' && (
+                      <div className="report-section">
+                        <h4>Terminal Standard Output (stdout)</h4>
+                        <pre className="terminal-box">
+                          {activeExecutionModal.raw_stdout || '(No standard output generated)'}
+                        </pre>
+                      </div>
+                    )}
+
+                    {/* Tab 3: Standard Error */}
+                    {executionTab === 'stderr' && (
+                      <div className="report-section">
+                        <h4>Terminal Standard Error (stderr)</h4>
+                        <pre className="terminal-box">
+                          {activeExecutionModal.raw_stderr || '(No standard error generated)'}
+                        </pre>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="modal-footer">
+                    <button className="btn-submit" onClick={() => setActiveExecutionModal(null)}>
+                      Close Results
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
           </>
         )}
       </main>
 
       {/* Footer */}
       <footer className="footer">
-        <p>TestPilot – University Software Testing Platform • Day 7 AST Static Analysis & Test Discovery Complete</p>
+        <p>TestPilot – University Software Testing Platform • Day 11 Pytest Execution Engine Complete</p>
       </footer>
     </div>
   );

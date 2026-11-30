@@ -117,4 +117,10 @@ For production environments beyond university assignments, platforms running unt
 | **Zip Slip path traversal** | `upload_service.py` | Automated test `test_upload.py` (Tests 11-13) | ✅ Verified |
 | **Symlink rejection** | `upload_service.py` | Automated test `test_upload.py` (Test 14) | ✅ Verified |
 | **Zip bomb limits** | `upload_service.py` | Automated test `test_upload.py` (Tests 7, 15) | ✅ Verified |
+| **Ephemeral workspace sanitization** | `execution_service.py` (`prepare_execution_workspace`) | Automated test `test_execution.py` (Test 13) | ✅ Verified |
+| **Workspace read-only mount** | `execution_service.py` (`extra_volumes`) | Automated test `test_execution.py` (Tests 6-8, 13) | ✅ Verified |
+| **Sentinel report extraction** | `result_parser.py` (`extract_report_from_stdout`) | Automated test `test_execution.py` (Tests 4, 5) | ✅ Verified |
+| **Execution watchdog timeout** | `execution_service.py`, `docker_manager.py` | Automated test `test_execution.py` (Test 11) | ✅ Verified |
+| **Host workspace & container cleanup** | `execution_service.py` (try/finally block) | Automated test `test_execution.py` (Tests 12, 13) | ✅ Verified |
+| **Cross-tenant execution authorization** | `projects.py` (`POST /run-tests` 403 Forbidden) | Automated test `test_execution.py` (Tests 15, 16) | ✅ Verified |
 | **Live cgroup enforcement** | Linux kernel cgroup controller | Requires active Linux Docker daemon | ⏳ Planned upon Docker setup |

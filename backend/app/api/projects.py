@@ -18,9 +18,11 @@ from app.models.project import Project
 from app.models.user import User
 from app.schemas.project import ProjectCreate, ProjectUpdate, ProjectResponse
 from app.schemas.analysis import ProjectAnalysisResponse
+from app.schemas.execution import TestExecutionResponse
 from app.api.deps import get_current_user
 from app.services.upload_service import process_project_upload
 from app.services.project_analyzer import analyze_extracted_project
+from app.services.execution_service import execution_service
 
 router = APIRouter(prefix="/projects", tags=["Projects"])
 
@@ -290,3 +292,64 @@ def analyze_project(
     db.refresh(project)
 
     return analysis_result
+
+
+@router.post(
+    "/{project_id}/run-tests",
+    response_model=TestExecutionResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Execute project automated tests inside an isolated Docker container"
+)
+def run_project_tests(
+    project_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+) -> TestExecutionResponse:
+    """
+    Executes Pytest tests for an uploaded, validated project inside an isolated Docker sandbox:
+    1. Authenticates user and verifies project ownership.
+    2. Validates that project has been uploaded and extracted.
+    3. Verifies project structure (src/ and tests/ directories present).
+    4. Delegates to ExecutionService, mounting the project read-only inside Docker.
+    5. Runs predefined Pytest command under strict security constraints.
+    6. Collects, parses, and returns structured test results (passed, failed, skipped).
+    """
+    project = db.query(Project).filter(Project.id == project_id).first()
+    if not project:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Project with ID {project_id} not found."
+        )
+
+    if project.user_id != current_user.id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Forbidden: You do not have permission to execute tests for this project."
+        )
+
+    if not project.storage_path or not Path(project.storage_path).exists():
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Project storage path does not exist on disk or files have not been uploaded."
+        )
+
+    if project.validation_status == "Invalid":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Cannot execute tests: Project failed static structural or syntax validation."
+        )
+
+    # Execute tests via isolated execution service
+    result = execution_service.run_project_tests(
+        project_id=project.id,
+        project_name=project.name,
+        storage_path=project.storage_path
+    )
+
+    # Synchronize project status in SQLite
+    if result.status in ("completed", "failed", "success"):
+        project.status = "Tested"
+        db.commit()
+        db.refresh(project)
+
+    return result

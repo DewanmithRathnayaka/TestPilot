@@ -123,20 +123,20 @@ sequenceDiagram
         API-->>UI: 201 Created (Project summary & structure stats)
     end
 
-    User->>UI: 3. Click "Run Tests"
-    UI->>API: POST /api/v1/projects/{id}/run
-    API->>DB: Create TestRun entry (status: RUNNING)
-    API->>DKR: Create sandbox container (network: none, mem: 256MB, cpu: 0.5)
-    DKR->>PY: Execute `pytest --json-report`
-    Note over DKR,PY: Enforce 30s timeout
-    PY-->>DKR: Execution completed (stdout/stderr + JSON exit status)
-    DKR->>DKR: Destroy & remove container (`--rm`)
-    DKR-->>API: Return raw execution output & exit code
-
-    API->>API: Parse test results (passed, failed, skipped, error)
-    API->>DB: Update TestRun (status: COMPLETED) & insert TestResults
-    API-->>UI: Return parsed test execution summary
-    UI-->>User: Display interactive pass/fail test dashboard
+    User->>UI: 3. Click "▶ Run Tests"
+    UI->>API: POST /api/projects/{id}/run-tests (Bearer JWT)
+    API->>DB: Verify user owns project & validate status
+    API->>API: Prepare ephemeral workspace (strip symlinks, .pyc)
+    API->>DKR: Create sandbox container (network: none, mem: 128MB, cpu: 0.5, pids: 64, read_only root, /workspace:ro)
+    DKR->>PY: Execute `pytest --json-report --json-report-file=/tmp/report.json`
+    Note over DKR,PY: Watchdog timeout: 10s (exit code 124 on timeout)
+    PY-->>DKR: Output JSON report delimited between boundary tokens
+    DKR->>DKR: Destroy & remove container (`force=True`) in finally block
+    DKR-->>API: Raw execution stdout, stderr & exit code
+    API->>API: ResultParser extracts test cases, outcomes, assertion failures & tracebacks
+    API->>DB: Synchronize Project status to "Tested"
+    API-->>UI: Return TestExecutionResponse
+    UI-->>User: Display interactive test results modal (passed/failed stats, tracebacks, terminal output)
 
     User->>UI: 4. Click "Download PDF Report"
     UI->>API: GET /api/v1/runs/{run_id}/report.pdf

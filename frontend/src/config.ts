@@ -14,6 +14,7 @@ export const API_ENDPOINTS = {
   PROJECTS: `${API_BASE_URL}/api/projects`,
   PROJECTS_UPLOAD: `${API_BASE_URL}/api/projects/upload`,
   PROJECT_ANALYZE: (id: number) => `${API_BASE_URL}/api/projects/${id}/analyze`,
+  PROJECT_RUN_TESTS: (id: number) => `${API_BASE_URL}/api/projects/${id}/run-tests`,
   AUTH_REGISTER: `${API_BASE_URL}/api/auth/register`,
   AUTH_LOGIN: `${API_BASE_URL}/api/auth/login`,
   AUTH_ME: `${API_BASE_URL}/api/auth/me`,

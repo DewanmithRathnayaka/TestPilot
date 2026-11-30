@@ -185,11 +185,38 @@ This document tracks daily milestones, completed objectives, and upcoming phases
   - Database records preserved (45 users, 39 projects).
   - Maintained security boundary: **zero student code was executed on host or inside containers**.
 
-- [ ] **Day 11: Pytest Execution Engine & Sandbox Integration**
-  - Implement dynamic test job execution pipeline (`execution_service.py`).
-  - Mount project files read-only into `/workspace:ro`.
-  - Execute `pytest --json-report` within container timeout.
-  - Parse execution exit codes and raw logs.
+- [x] **Day 11: Pytest Execution Engine & Sandbox Integration**
+  - Designed and implemented end-to-end sandboxed Pytest execution pipeline:
+    - `backend/app/schemas/execution.py`: Defined `TestCaseResult` and `TestExecutionResponse` schemas capturing test node IDs, outcomes, durations, assertion failures, tracebacks, raw stdout/stderr, and timing metadata.
+    - `backend/app/services/result_parser.py`: Implemented robust, multi-layer parser for `pytest-json-report` format with terminal stdout fallback parser and boundary sentinel extractor (`---TESTPILOT_REPORT_BEGIN---` / `---TESTPILOT_REPORT_END---`).
+    - `backend/app/services/execution_service.py`: Orchestrated ephemeral execution lifecycle:
+      - Validates storage path and `tests/` directory presence.
+      - Checks Docker daemon and trusted runner image availability without crashing.
+      - Prepares isolated ephemeral host workspace excluding symlinks, `.pyc`, and `__pycache__`.
+      - Mounts workspace strictly Read-Only (`/workspace:ro`).
+      - Injects fixed Pytest command with `--json-report` and short tracebacks (`--tb=short`).
+      - Enforces 10-second watchdog execution timeout (code 124).
+      - Guarantees container and host workspace destruction in `finally` block.
+    - `backend/app/api/projects.py`: Exposed `POST /api/projects/{project_id}/run-tests`:
+      - Requires JWT authentication and strictly enforces project ownership (403 Forbidden).
+      - Synchronizes SQLite project status to `"Tested"` upon completion.
+    - `frontend/src/config.ts` & `frontend/src/App.tsx`: Updated React frontend:
+      - Added "▶ Run Tests" action with loading indicator on each project card.
+      - Added status badges and execution metrics summary pill.
+      - Implemented full Test Results Modal with tabbed views (Test Cases with collapsible tracebacks, stdout terminal, stderr terminal).
+      - Verified production build compiles cleanly (`tsc && vite build`).
+  - Created automated test suite (`backend/test_execution.py`):
+    - 18 comprehensive tests covering structured JSON parsing, failure tracebacks, fallback regex parsing, boundary extraction, Situations A–F (success, failure, skipped, invalid structure, missing storage, watchdog timeout, container cleanup, workspace deletion, Docker offline diagnostics), and API authorization (401, 403, 404, 200).
+  - Full automated regression test pipeline passing across Days 3–11:
+    - **143 / 143 automated tests passing with 100% success rate** across 8 test suites (`test_api.py`, `test_database.py`, `test_auth.py`, `test_upload.py`, `test_analysis.py`, `test_docker.py`, `test_sandbox_security.py`, `test_execution.py`).
+  - Database records preserved (57 users, 49 projects).
+  - Maintained security boundary: **uploaded student code is NEVER executed on the host server; all execution is confined to hardened Docker containers**.
+
+- [ ] **Day 12: Test Results Database Persistence & Historic Reports**
+  - Design `TestRun` and `TestResult` database models for execution history.
+  - Persist full execution runs, durations, and individual test case outcomes.
+  - Expose API endpoints for retrieving execution history and specific test run details.
+  - Update frontend with historic test execution timeline.
 
 ---
 

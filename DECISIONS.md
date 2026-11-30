@@ -113,3 +113,22 @@ This document records the foundational architectural and technical decisions mad
     - Enforces read-only (`ro`) mode on all bind mounts.
   - Document the full threat model in `docs/SECURITY.md` covering 11 critical threat vectors.
 - **Consequences:** Enforced defense-in-depth where security restrictions cannot be weakened by API consumers, and volume breakout attempts are rejected before container creation.
+
+---
+
+## ADR-018: Ephemeral Pytest Execution Engine and Structured Result Extraction
+- **Status:** Accepted (Day 11)
+- **Context:** TestPilot must dynamically execute uploaded student test suites inside isolated Docker sandboxes while strictly upholding safety constraints:
+  1. Untrusted student code must NEVER execute on the host machine.
+  2. The root filesystem and `/workspace` mount in the container must be strictly read-only (`:ro`), meaning Pytest cannot write files to the mounted source workspace or root filesystem.
+  3. Structured test case outcomes (pass, fail, skip, assertion messages, tracebacks, run duration) must be reliably returned to the API caller even when the test runner encounters syntax errors, unexpected crashes, or timeouts.
+- **Decision:**
+  - Execute Pytest inside an isolated, immutable Docker container mounting project files read-only into `/workspace:ro`.
+  - Use in-memory `/tmp` `tmpfs` for temporary artifacts and invoke Pytest with `--json-report --json-report-file=/tmp/report.json`.
+  - Extract the JSON report by emitting it between unique boundary markers (`---TESTPILOT_REPORT_BEGIN---` / `---TESTPILOT_REPORT_END---`) on stdout, completely eliminating the need for writable bind mounts on the host filesystem.
+  - Implement a dual-layer result parser (`ResultParser`): primary parsing of structured `pytest-json-report` output, with a robust fallback parser that extracts test case outcomes and summary metrics from raw terminal stdout via regular expressions if the JSON report is missing or corrupted.
+  - Implement an ephemeral workspace preparation strategy (`ExecutionService.prepare_execution_workspace`) that copies project files to a dedicated temporary directory, explicitly skipping symlinks, hidden dotfiles, and `__pycache__` before mounting into the sandbox.
+  - Enforce a strict 10-second watchdog execution timeout (SIGKILL / stop on timeout returning exit code 124).
+  - Guarantee container removal (`remove_container(force=True)`) and host workspace cleanup (`shutil.rmtree`) in `finally` blocks under all execution conditions.
+  - Expose `POST /api/projects/{project_id}/run-tests` with JWT authentication, project ownership authorization, and SQLite status synchronization to `"Tested"`.
+- **Consequences:** Safe, leak-proof, zero-host-execution testing engine that produces rich, structured test outcomes for the frontend without compromising host security.
