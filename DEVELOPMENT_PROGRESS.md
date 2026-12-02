@@ -212,11 +212,31 @@ This document tracks daily milestones, completed objectives, and upcoming phases
   - Database records preserved (57 users, 49 projects).
   - Maintained security boundary: **uploaded student code is NEVER executed on the host server; all execution is confined to hardened Docker containers**.
 
-- [ ] **Day 12: Test Results Database Persistence & Historic Reports**
-  - Design `TestRun` and `TestResult` database models for execution history.
-  - Persist full execution runs, durations, and individual test case outcomes.
-  - Expose API endpoints for retrieving execution history and specific test run details.
-  - Update frontend with historic test execution timeline.
+- [x] **Day 12: Test Result Processing, Structured Reporting & Execution History**
+  - Standardized structured result schemas (`backend/app/schemas/execution.py`):
+    - Separated execution-level status (`completed`, `failed`, `timed_out`, `infrastructure_error`) from individual test outcomes (`passed`, `failed`, `skipped`, `error`).
+    - Added nested `TestSummary`, `TestExecutionHistoryItem`, and `TestExecutionHistoryResponse` models.
+  - Hardened and improved `backend/app/services/result_parser.py`:
+    - Recomputes summary counts directly from individual `TestCaseResult` items to guarantee consistency.
+    - Extracts collection and syntax errors (`exit_code == 2` / `collectors` failures).
+    - Rejects missing, malformed, oversized (> 2 MB), and empty (`exit_code == 5`) test reports instead of reporting false success.
+    - Enforces path traversal checks when reading report files.
+    - Truncates failure messages (500 chars) and tracebacks (4000 chars) before persistence/response.
+  - Added SQLite execution history models (`backend/app/models/test_execution.py`):
+    - `TestExecution` and `TestCaseResultRecord` tables created automatically without resetting existing data.
+  - Implemented execution history API endpoints (`backend/app/api/projects.py`):
+    - `POST /api/projects/{project_id}/run-tests` now persists runs and individual test case results.
+    - `GET /api/projects/{project_id}/executions` returns latest-first paginated history (ownership enforced).
+    - `GET /api/projects/{project_id}/executions/{execution_id}` returns full structured run details.
+  - Improved React frontend (`frontend/src/App.tsx`, `frontend/src/config.ts`):
+    - Added clear status banners for `completed`, `failed`, `timed_out`, and `infrastructure_error`.
+    - Added expandable failure details (message + traceback) for failed/error test cases.
+    - Added **"📜 History"** modal per project to browse past runs and inspect historical results.
+    - Verified `tsc && vite build` compiles cleanly (669ms).
+  - Created `backend/test_result_processing.py` (20 tests covering all 15 parser edge cases + DB history & API authorization).
+  - Full automated regression test pipeline passing across Days 3–12:
+    - **163 / 163 automated tests passing with 100% success rate** across 9 test suites (`test_api.py`, `test_database.py`, `test_auth.py`, `test_upload.py`, `test_analysis.py`, `test_docker.py`, `test_sandbox_security.py`, `test_execution.py`, `test_result_processing.py`).
+  - Note: Docker is not installed on the local Windows host, so container execution tests use mocked Docker SDK / report fixtures; live Docker cgroup enforcement remains pending a Docker-enabled host.
 
 ---
 

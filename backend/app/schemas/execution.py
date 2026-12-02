@@ -1,46 +1,99 @@
 """
 Test Execution Schemas
-Defines request and response shapes for sandboxed Pytest test suite execution,
-granular test case outcomes, execution duration, and failure diagnostics.
+Defines structured request and response shapes for sandboxed Pytest execution,
+result summaries, granular test case outcomes, execution history, and diagnostics.
 """
 from datetime import datetime, timezone
+from enum import Enum
 from typing import List, Optional
 from pydantic import BaseModel, Field
 
 
+class ExecutionStatus(str, Enum):
+    """
+    Execution-level status (distinct from individual test outcomes).
+    - completed: The test runner finished executing (tests may have passed, failed, or been skipped).
+    - failed: The test runner could not complete normally (collection error, syntax error, missing/malformed report).
+    - timed_out: Execution exceeded the configured watchdog timeout and was terminated.
+    - infrastructure_error: Execution environment (Docker daemon or runner image) was unavailable.
+    """
+    COMPLETED = "completed"
+    FAILED = "failed"
+    TIMED_OUT = "timed_out"
+    INFRASTRUCTURE_ERROR = "infrastructure_error"
+
+
+class TestOutcome(str, Enum):
+    """Granular outcome of a single test case."""
+    PASSED = "passed"
+    FAILED = "failed"
+    SKIPPED = "skipped"
+    ERROR = "error"
+
+
+class TestSummary(BaseModel):
+    """Aggregated counts of individual test outcomes."""
+    total: int = Field(0, ge=0, description="Total tests collected and processed")
+    passed: int = Field(0, ge=0, description="Number of passed tests")
+    failed: int = Field(0, ge=0, description="Number of failed tests (assertion failures)")
+    skipped: int = Field(0, ge=0, description="Number of skipped tests")
+    errors: int = Field(0, ge=0, description="Number of tests with setup/teardown/collection errors")
+
+
 class TestCaseResult(BaseModel):
-    """Granular outcome of an individual test function or method."""
+    """Granular outcome of an individual test function, method, or collector error."""
     nodeid: str = Field(..., description="Full Pytest node ID (e.g. tests/test_calc.py::test_add)")
     name: str = Field(..., description="Short name of the test function or method")
     file: str = Field(..., description="Relative file path of the test file")
     outcome: str = Field(..., description="Test outcome: 'passed', 'failed', 'skipped', or 'error'")
-    duration_seconds: float = Field(0.0, description="Execution duration of this individual test case")
+    duration_seconds: float = Field(0.0, ge=0.0, description="Execution duration of this individual test case")
     failure_message: Optional[str] = Field(None, description="Concise error or assertion failure message")
     traceback: Optional[str] = Field(None, description="Formatted failure traceback snippet")
 
 
 class TestExecutionResponse(BaseModel):
-    """Structured response returned after sandboxed Pytest execution."""
+    """Structured response returned after sandboxed Pytest execution or history retrieval."""
+    execution_id: Optional[str] = Field(None, description="Persisted execution record identifier")
     project_id: int
     project_name: str
-    status: str = Field(..., description="'success', 'completed', 'failed', 'timeout', 'docker_unavailable', 'image_missing', or 'error'")
-    exit_code: Optional[int] = Field(None, description="Process exit code (0 for all passed, 1 for test failure, 137 for OOM/kill)")
-    total_tests: int = Field(0, description="Total tests collected and executed")
-    passed_tests: int = Field(0, description="Number of passed tests")
-    failed_tests: int = Field(0, description="Number of failed tests")
-    skipped_tests: int = Field(0, description="Number of skipped tests")
-    error_tests: int = Field(0, description="Number of tests with runtime errors / setup failures")
-    passed: int = Field(0, description="Alias for passed_tests")
-    failed: int = Field(0, description="Alias for failed_tests")
-    skipped: int = Field(0, description="Alias for skipped_tests")
-    errors: int = Field(0, description="Alias for error_tests")
-    duration_seconds: float = Field(0.0, description="Total test execution duration in seconds")
-    test_cases: List[TestCaseResult] = Field(default_factory=list, description="Detailed list of individual test outcomes")
-    stdout: str = Field("", description="Raw standard output from Pytest")
-    stderr: str = Field("", description="Raw standard error from Pytest")
-    raw_stdout: str = Field("", description="Alias for stdout")
-    raw_stderr: str = Field("", description="Alias for stderr")
+    status: str = Field(
+        ...,
+        description="Execution status: 'completed', 'failed', 'timed_out', or 'infrastructure_error'"
+    )
+    summary: TestSummary = Field(default_factory=TestSummary, description="Structured test outcome counts")
+    total_tests: int = Field(0, ge=0, description="Total tests collected and executed")
+    passed_tests: int = Field(0, ge=0, description="Number of passed tests")
+    failed_tests: int = Field(0, ge=0, description="Number of failed tests")
+    skipped_tests: int = Field(0, ge=0, description="Number of skipped tests")
+    error_tests: int = Field(0, ge=0, description="Number of tests with runtime/collection errors")
+    duration_seconds: float = Field(0.0, ge=0.0, description="Total test execution duration in seconds")
+    exit_code: Optional[int] = Field(None, description="Process exit code (0=all passed, 1=test failure, 2=usage/collection error, 5=no tests, 124=timeout)")
+    tests: List[TestCaseResult] = Field(default_factory=list, description="Detailed list of individual test outcomes")
+    test_cases: List[TestCaseResult] = Field(default_factory=list, description="Alias for tests")
+    stdout: str = Field("", description="Cleaned standard output from Pytest")
+    stderr: str = Field("", description="Standard error from Pytest")
     timed_out: bool = Field(False, description="Whether the container hit the execution watchdog timeout")
-    execution_timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc), description="Timestamp of execution")
+    execution_timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc), description="UTC timestamp of execution")
     executed_at: str = Field("", description="ISO string representation of execution timestamp")
-    error_message: Optional[str] = Field(None, description="High-level error or infrastructure message if execution could not complete")
+    error_message: Optional[str] = Field(None, description="High-level error or infrastructure message if execution failed or was interrupted")
+
+
+class TestExecutionHistoryItem(BaseModel):
+    """Lightweight summary item for paginated execution history listings."""
+    execution_id: int
+    project_id: int
+    status: str
+    summary: TestSummary
+    duration_seconds: float
+    exit_code: Optional[int] = None
+    error_message: Optional[str] = None
+    created_at: datetime
+
+
+class TestExecutionHistoryResponse(BaseModel):
+    """Paginated list of historical test executions for a project."""
+    project_id: int
+    total: int
+    skip: int
+    limit: int
+    executions: List[TestExecutionHistoryItem] = Field(default_factory=list)

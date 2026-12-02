@@ -10,19 +10,31 @@ Implements CRUD endpoints and secure ZIP upload handling for software projects:
 """
 from typing import List
 from pathlib import Path
-from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, status
+from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile, File, status
 from sqlalchemy.orm import Session
 
 from app.db.session import get_db
 from app.models.project import Project
 from app.models.user import User
+from app.models.test_execution import TestExecution, TestCaseResultRecord
 from app.schemas.project import ProjectCreate, ProjectUpdate, ProjectResponse
 from app.schemas.analysis import ProjectAnalysisResponse
-from app.schemas.execution import TestExecutionResponse
+from app.schemas.execution import (
+    TestCaseResult,
+    TestExecutionHistoryItem,
+    TestExecutionHistoryResponse,
+    TestExecutionResponse,
+    TestSummary,
+)
 from app.api.deps import get_current_user
 from app.services.upload_service import process_project_upload
 from app.services.project_analyzer import analyze_extracted_project
 from app.services.execution_service import execution_service
+from app.services.result_parser import (
+    MAX_FAILURE_MESSAGE_CHARS,
+    MAX_TRACEBACK_CHARS,
+    _truncate,
+)
 
 router = APIRouter(prefix="/projects", tags=["Projects"])
 
@@ -346,10 +358,189 @@ def run_project_tests(
         storage_path=project.storage_path
     )
 
+    # Persist execution record & individual test case results in SQLite
+    db_exec = TestExecution(
+        project_id=project.id,
+        user_id=current_user.id,
+        status=result.status,
+        total_tests=result.summary.total,
+        passed_tests=result.summary.passed,
+        failed_tests=result.summary.failed,
+        skipped_tests=result.summary.skipped,
+        error_tests=result.summary.errors,
+        duration_seconds=result.duration_seconds,
+        exit_code=result.exit_code,
+        error_message=_truncate(result.error_message, MAX_FAILURE_MESSAGE_CHARS),
+    )
+    db.add(db_exec)
+    db.flush()
+
+    cases = result.tests or result.test_cases
+    for tc in cases:
+        db.add(
+            TestCaseResultRecord(
+                execution_id=db_exec.id,
+                nodeid=tc.nodeid[:300],
+                name=tc.name[:150],
+                file=tc.file[:255],
+                outcome=tc.outcome[:30],
+                duration_seconds=tc.duration_seconds,
+                failure_message=_truncate(tc.failure_message, MAX_FAILURE_MESSAGE_CHARS),
+                traceback=_truncate(tc.traceback, MAX_TRACEBACK_CHARS),
+            )
+        )
+
     # Synchronize project status in SQLite
-    if result.status in ("completed", "failed", "success"):
+    if result.status in ("completed", "failed"):
         project.status = "Tested"
-        db.commit()
-        db.refresh(project)
+
+    db.commit()
+    db.refresh(db_exec)
+    result.execution_id = str(db_exec.id)
 
     return result
+
+
+def _get_owned_project(project_id: int, current_user: User, db: Session) -> Project:
+    """Retrieves a project and verifies existence (404) and ownership (403)."""
+    project = db.query(Project).filter(Project.id == project_id).first()
+    if not project:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Project with ID {project_id} not found.",
+        )
+    if project.user_id != current_user.id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Forbidden: You do not have permission to access this project's executions.",
+        )
+    return project
+
+
+@router.get(
+    "/{project_id}/executions",
+    response_model=TestExecutionHistoryResponse,
+    status_code=status.HTTP_200_OK,
+    summary="List historical test executions for a project (Latest first, paginated)",
+)
+def list_project_executions(
+    project_id: int,
+    skip: int = Query(0, ge=0, description="Number of execution records to skip"),
+    limit: int = Query(20, ge=1, le=100, description="Maximum execution records to return"),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> TestExecutionHistoryResponse:
+    """
+    Returns paginated historical test execution summaries for an owned project,
+    ordered from newest to oldest. Never exposes internal paths or Docker info.
+    """
+    _get_owned_project(project_id, current_user, db)
+
+    base_query = db.query(TestExecution).filter(TestExecution.project_id == project_id)
+    total = base_query.count()
+    rows = (
+        base_query.order_by(TestExecution.created_at.desc(), TestExecution.id.desc())
+        .offset(skip)
+        .limit(limit)
+        .all()
+    )
+
+    items = [
+        TestExecutionHistoryItem(
+            execution_id=row.id,
+            project_id=row.project_id,
+            status=row.status,
+            summary=TestSummary(
+                total=row.total_tests,
+                passed=row.passed_tests,
+                failed=row.failed_tests,
+                skipped=row.skipped_tests,
+                errors=row.error_tests,
+            ),
+            duration_seconds=row.duration_seconds,
+            exit_code=row.exit_code,
+            error_message=row.error_message,
+            created_at=row.created_at,
+        )
+        for row in rows
+    ]
+
+    return TestExecutionHistoryResponse(
+        project_id=project_id,
+        total=total,
+        skip=skip,
+        limit=limit,
+        executions=items,
+    )
+
+
+@router.get(
+    "/{project_id}/executions/{execution_id}",
+    response_model=TestExecutionResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Retrieve full structured results for a specific historical test execution",
+)
+def get_project_execution_detail(
+    project_id: int,
+    execution_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> TestExecutionResponse:
+    """
+    Retrieves a persisted test execution and all its individual test case results.
+    Enforces authentication and project ownership.
+    """
+    project = _get_owned_project(project_id, current_user, db)
+
+    db_exec = (
+        db.query(TestExecution)
+        .filter(TestExecution.id == execution_id, TestExecution.project_id == project_id)
+        .first()
+    )
+    if not db_exec:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Execution #{execution_id} not found for Project #{project_id}.",
+        )
+
+    test_cases = [
+        TestCaseResult(
+            nodeid=tc.nodeid,
+            name=tc.name,
+            file=tc.file,
+            outcome=tc.outcome,
+            duration_seconds=tc.duration_seconds,
+            failure_message=tc.failure_message,
+            traceback=tc.traceback,
+        )
+        for tc in db_exec.test_cases
+    ]
+
+    return TestExecutionResponse(
+        execution_id=str(db_exec.id),
+        project_id=project.id,
+        project_name=project.name,
+        status=db_exec.status,
+        summary=TestSummary(
+            total=db_exec.total_tests,
+            passed=db_exec.passed_tests,
+            failed=db_exec.failed_tests,
+            skipped=db_exec.skipped_tests,
+            errors=db_exec.error_tests,
+        ),
+        total_tests=db_exec.total_tests,
+        passed_tests=db_exec.passed_tests,
+        failed_tests=db_exec.failed_tests,
+        skipped_tests=db_exec.skipped_tests,
+        error_tests=db_exec.error_tests,
+        duration_seconds=db_exec.duration_seconds,
+        exit_code=db_exec.exit_code,
+        tests=test_cases,
+        test_cases=test_cases,
+        stdout="",
+        stderr="",
+        timed_out=(db_exec.status == "timed_out"),
+        execution_timestamp=db_exec.created_at,
+        executed_at=db_exec.created_at.isoformat(),
+        error_message=db_exec.error_message,
+    )

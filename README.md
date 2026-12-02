@@ -1,6 +1,6 @@
 # TestPilot – Automated Software Testing Platform
 
-[![Project Status: Day 11 Complete](https://img.shields.io/badge/Status-Day%2011%20Pytest%20Execution%20Engine%20Complete-brightgreen.svg)](#)
+[![Project Status: Day 12 Complete](https://img.shields.io/badge/Status-Day%2012%20Structured%20Reporting%20%26%20History%20Complete-brightgreen.svg)](#)
 [![Python](https://img.shields.io/badge/Backend-FastAPI%20%7C%20Python%203.12-brightgreen.svg)](#)
 [![Security](https://img.shields.io/badge/Security-Zip%20Slip%20Guard%20%7C%20Argon2id%20%7C%20Hardened%20Sandbox-blue.svg)](#)
 [![Database](https://img.shields.io/badge/Database-SQLite%20%7C%20SQLAlchemy%202.1-blue.svg)](#)
@@ -44,7 +44,8 @@ TestPilot/
 │   │   ├── models/
 │   │   │   ├── __init__.py
 │   │   │   ├── user.py          <-- SQLAlchemy ORM model for 'users' table
-│   │   │   └── project.py       <-- SQLAlchemy ORM model with upload metadata and user_id FK
+│   │   │   ├── project.py       <-- SQLAlchemy ORM model with upload metadata and user_id FK
+│   │   │   └── test_execution.py<-- SQLAlchemy ORM models for TestExecution & TestCaseResultRecord
 │   │   ├── schemas/
 │   │   │   ├── __init__.py
 │   │   │   ├── health.py        <-- Pydantic schemas for health & info
@@ -78,6 +79,7 @@ TestPilot/
 │   ├── test_docker.py           <-- Day 9 Docker manager test suite (22 tests)
 │   ├── test_sandbox_security.py <-- Day 10 Sandbox security verification test suite (20 tests)
 │   ├── test_execution.py        <-- Day 11 Pytest execution engine test suite (18 tests)
+│   ├── test_result_processing.py<-- Day 12 Result processing & history test suite (20 tests)
 │   └── .env.example
 │
 ├── docker/                      <-- Docker runner environments
@@ -125,6 +127,7 @@ cd backend
 - ZIP Upload Endpoint: `POST /api/projects/upload`
 - AST Analysis Endpoint: `POST /api/projects/{id}/analyze`
 - Pytest Execution Endpoint: `POST /api/projects/{id}/run-tests`
+- Execution History Endpoints: `GET /api/projects/{id}/executions` & `GET /api/projects/{id}/executions/{execution_id}`
 - Docker Health Endpoint: `GET /api/docker/health`
 
 ### Starting the Frontend (React + Vite)
@@ -135,7 +138,7 @@ npm run dev
 ```
 - Frontend Dashboard: `http://localhost:5173`
 
-### Running the Full Automated Test Pipeline (143 Tests)
+### Running the Full Automated Test Pipeline (163 Tests)
 ```bash
 python backend/test_api.py
 python backend/test_database.py
@@ -145,6 +148,7 @@ python backend/test_analysis.py
 python backend/test_docker.py
 python backend/test_sandbox_security.py
 python backend/test_execution.py
+python backend/test_result_processing.py
 ```
 
 ---

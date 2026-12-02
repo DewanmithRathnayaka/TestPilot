@@ -123,4 +123,7 @@ For production environments beyond university assignments, platforms running unt
 | **Execution watchdog timeout** | `execution_service.py`, `docker_manager.py` | Automated test `test_execution.py` (Test 11) | ✅ Verified |
 | **Host workspace & container cleanup** | `execution_service.py` (try/finally block) | Automated test `test_execution.py` (Tests 12, 13) | ✅ Verified |
 | **Cross-tenant execution authorization** | `projects.py` (`POST /run-tests` 403 Forbidden) | Automated test `test_execution.py` (Tests 15, 16) | ✅ Verified |
+| **Report size & path traversal guard** | `result_parser.py` (`MAX_REPORT_SIZE_BYTES`, `resolve()`) | Automated test `test_result_processing.py` (Test 12) | ✅ Verified |
+| **Bounded traceback persistence** | `result_parser.py`, `projects.py` (`_truncate`) | Automated test `test_result_processing.py` (Test 20) | ✅ Verified |
+| **Execution history ownership** | `projects.py` (`GET /executions` 403 Forbidden) | Automated test `test_result_processing.py` (Test 19) | ✅ Verified |
 | **Live cgroup enforcement** | Linux kernel cgroup controller | Requires active Linux Docker daemon | ⏳ Planned upon Docker setup |

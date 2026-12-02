@@ -134,9 +134,9 @@ sequenceDiagram
     DKR->>DKR: Destroy & remove container (`force=True`) in finally block
     DKR-->>API: Raw execution stdout, stderr & exit code
     API->>API: ResultParser extracts test cases, outcomes, assertion failures & tracebacks
-    API->>DB: Synchronize Project status to "Tested"
-    API-->>UI: Return TestExecutionResponse
-    UI-->>User: Display interactive test results modal (passed/failed stats, tracebacks, terminal output)
+    API->>DB: Persist TestExecution + TestCaseResultRecord rows & set Project status to "Tested"
+    API-->>UI: Return TestExecutionResponse (with execution_id & summary)
+    UI-->>User: Display interactive test results modal & execution history timeline
 
     User->>UI: 4. Click "Download PDF Report"
     UI->>API: GET /api/v1/runs/{run_id}/report.pdf

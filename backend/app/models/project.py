@@ -94,5 +94,13 @@ class Project(Base):
     # Many-to-One Relationship: Each project belongs to one owning User
     owner = relationship("User", back_populates="projects")
 
+    # One-to-Many Relationship: Each project can have multiple historical test executions
+    executions = relationship(
+        "TestExecution",
+        back_populates="project",
+        cascade="all, delete-orphan",
+        order_by="desc(TestExecution.created_at)"
+    )
+
     def __repr__(self):
         return f"<Project(id={self.id}, name='{self.name}', status='{self.status}', user_id={self.user_id})>"

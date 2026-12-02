@@ -8,8 +8,9 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 from app.core.config import settings
 from app.db.session import engine, Base
-import app.models.user     # Ensures User model is discovered by SQLAlchemy
-import app.models.project  # Ensures Project model is discovered by SQLAlchemy
+import app.models.user            # Ensures User model is discovered by SQLAlchemy
+import app.models.project         # Ensures Project model is discovered by SQLAlchemy
+import app.models.test_execution  # Ensures TestExecution & TestCaseResultRecord are discovered by SQLAlchemy
 from app.api.routes import router as general_router
 from app.api.projects import router as projects_router
 from app.api.auth import router as auth_router

@@ -67,6 +67,14 @@ interface ProjectAnalysisResponse {
   analysis_timestamp: string;
 }
 
+interface TestSummary {
+  total: number;
+  passed: number;
+  failed: number;
+  skipped: number;
+  errors: number;
+}
+
 interface TestCaseResult {
   nodeid: string;
   name: string;
@@ -78,21 +86,44 @@ interface TestCaseResult {
 }
 
 interface TestExecutionResponse {
+  execution_id?: string | null;
   project_id: number;
   project_name: string;
   status: string;
-  exit_code: number;
+  summary: TestSummary;
+  exit_code: number | null;
   total_tests: number;
-  passed: number;
-  failed: number;
-  skipped: number;
-  errors: number;
+  passed_tests: number;
+  failed_tests: number;
+  skipped_tests: number;
+  error_tests: number;
   duration_seconds: number;
+  tests: TestCaseResult[];
   test_cases: TestCaseResult[];
-  raw_stdout: string;
-  raw_stderr: string;
+  stdout: string;
+  stderr: string;
+  timed_out: boolean;
   error_message: string | null;
   executed_at: string;
+}
+
+interface TestExecutionHistoryItem {
+  execution_id: number;
+  project_id: number;
+  status: string;
+  summary: TestSummary;
+  duration_seconds: number;
+  exit_code: number | null;
+  error_message: string | null;
+  created_at: string;
+}
+
+interface TestExecutionHistoryResponse {
+  project_id: number;
+  total: number;
+  skip: number;
+  limit: number;
+  executions: TestExecutionHistoryItem[];
 }
 
 export default function App() {
@@ -132,12 +163,17 @@ export default function App() {
   const [analysisErrors, setAnalysisErrors] = useState<Record<number, string>>({});
   const [activeAnalysisModal, setActiveAnalysisModal] = useState<ProjectAnalysisResponse | null>(null);
 
-  // Day 11 Pytest Execution State
+  // Day 11 & 12 Pytest Execution & History State
   const [runningProjectId, setRunningProjectId] = useState<number | null>(null);
   const [executionResults, setExecutionResults] = useState<Record<number, TestExecutionResponse>>({});
   const [executionErrors, setExecutionErrors] = useState<Record<number, string>>({});
   const [activeExecutionModal, setActiveExecutionModal] = useState<TestExecutionResponse | null>(null);
   const [executionTab, setExecutionTab] = useState<'tests' | 'stdout' | 'stderr'>('tests');
+  const [expandedTestNodes, setExpandedTestNodes] = useState<Record<string, boolean>>({});
+  const [historyModalProject, setHistoryModalProject] = useState<Project | null>(null);
+  const [historyLoading, setHistoryLoading] = useState<boolean>(false);
+  const [historyError, setHistoryError] = useState<string | null>(null);
+  const [historyData, setHistoryData] = useState<TestExecutionHistoryResponse | null>(null);
 
   // Check backend health
   const checkBackendStatus = async () => {
@@ -425,6 +461,7 @@ export default function App() {
       setExecutionResults((prev) => ({ ...prev, [projectId]: data }));
       setActiveExecutionModal(data);
       setExecutionTab('tests');
+      setExpandedTestNodes({});
       // Refresh project list so status is synced to 'Tested'
       fetchProjects(token);
     } catch (err: unknown) {
@@ -433,6 +470,53 @@ export default function App() {
     } finally {
       setRunningProjectId(null);
     }
+  };
+
+  // Handle Day 12 Execution History Fetch
+  const handleFetchExecutions = async (project: Project) => {
+    if (!token) return;
+    setHistoryModalProject(project);
+    setHistoryLoading(true);
+    setHistoryError(null);
+    setHistoryData(null);
+
+    try {
+      const res = await fetch(`${API_ENDPOINTS.PROJECT_EXECUTIONS(project.id)}?skip=0&limit=20`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.detail || `Failed to load execution history (HTTP ${res.status})`);
+      }
+      setHistoryData(data);
+    } catch (err: unknown) {
+      setHistoryError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setHistoryLoading(false);
+    }
+  };
+
+  const handleViewHistoricalExecution = async (projectId: number, executionId: number) => {
+    if (!token) return;
+    try {
+      const res = await fetch(API_ENDPOINTS.PROJECT_EXECUTION_DETAIL(projectId, executionId), {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const data: TestExecutionResponse = await res.json();
+      if (!res.ok) {
+        throw new Error((data as unknown as { detail?: string }).detail || `HTTP ${res.status}`);
+      }
+      setHistoryModalProject(null);
+      setActiveExecutionModal(data);
+      setExecutionTab('tests');
+      setExpandedTestNodes({});
+    } catch (err: unknown) {
+      setHistoryError(err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  const toggleTestNodeExpanded = (nodeid: string) => {
+    setExpandedTestNodes((prev) => ({ ...prev, [nodeid]: !prev[nodeid] }));
   };
 
   // Format file size
@@ -751,12 +835,20 @@ export default function App() {
                           </div>
                         )}
 
-                        {/* Day 11 Pytest Execution Preview if available */}
+                        {/* Day 11 & 12 Pytest Execution Preview if available */}
                         {executionResults[proj.id] && (
                           <div className="execution-summary-pill">
-                            <span>⚡ Tests: {executionResults[proj.id].passed}/{executionResults[proj.id].total_tests} passed</span>
+                            <span>
+                              ⚡ Tests: {executionResults[proj.id].summary?.passed ?? executionResults[proj.id].passed_tests}/
+                              {executionResults[proj.id].summary?.total ?? executionResults[proj.id].total_tests} passed
+                            </span>
                             <span>•</span>
-                            <span className={executionResults[proj.id].status === 'success' ? 'text-success' : 'text-danger'}>
+                            <span className={
+                              executionResults[proj.id].status === 'completed' &&
+                              (executionResults[proj.id].summary?.failed ?? executionResults[proj.id].failed_tests) === 0
+                                ? 'text-success'
+                                : 'text-danger'
+                            }>
                               {executionResults[proj.id].status.toUpperCase()} ({executionResults[proj.id].duration_seconds}s)
                             </span>
                           </div>
@@ -789,6 +881,7 @@ export default function App() {
                                 onClick={() => {
                                   setActiveExecutionModal(executionResults[proj.id]);
                                   setExecutionTab('tests');
+                                  setExpandedTestNodes({});
                                 }}
                                 className="btn-view-execution"
                                 title="View Pytest execution results"
@@ -796,6 +889,13 @@ export default function App() {
                                 🧪 Results
                               </button>
                             )}
+                            <button
+                              onClick={() => handleFetchExecutions(proj)}
+                              className="btn-view-report"
+                              title="View past test execution history"
+                            >
+                              📜 History
+                            </button>
                             <button
                               onClick={() => handleAnalyzeProject(proj.id)}
                               className="btn-analyze"
@@ -967,13 +1067,25 @@ export default function App() {
               </div>
             )}
 
-            {/* Day 11: Pytest Execution Results Modal */}
-            {activeExecutionModal && (
+            {/* Day 11 & 12: Pytest Execution Results Modal */}
+            {activeExecutionModal && (() => {
+              const summary = activeExecutionModal.summary ?? {
+                total: activeExecutionModal.total_tests,
+                passed: activeExecutionModal.passed_tests,
+                failed: activeExecutionModal.failed_tests,
+                skipped: activeExecutionModal.skipped_tests,
+                errors: activeExecutionModal.error_tests,
+              };
+              const testsList = activeExecutionModal.tests ?? activeExecutionModal.test_cases ?? [];
+              return (
               <div className="modal-backdrop" onClick={() => setActiveExecutionModal(null)}>
                 <div className="modal-card modal-execution" onClick={(e) => e.stopPropagation()}>
                   <div className="modal-header">
                     <div>
-                      <span className="project-id-tag">Project #{activeExecutionModal.project_id}</span>
+                      <span className="project-id-tag">
+                        Project #{activeExecutionModal.project_id}
+                        {activeExecutionModal.execution_id ? ` • Run #${activeExecutionModal.execution_id}` : ''}
+                      </span>
                       <h3>Pytest Execution Results: {activeExecutionModal.project_name}</h3>
                       <span className="sub-tag">Executed in Hardened Docker Container Sandbox</span>
                     </div>
@@ -986,21 +1098,40 @@ export default function App() {
                       <div>
                         <strong>Execution Status:</strong>{' '}
                         <span className={`status-pill ${
-                          activeExecutionModal.status === 'success' ? 'status-valid' :
-                          activeExecutionModal.status === 'failed' ? 'status-invalid' : 'outcome-error'
+                          activeExecutionModal.status === 'completed' && summary.failed === 0 && summary.errors === 0
+                            ? 'status-valid'
+                            : activeExecutionModal.status === 'completed'
+                            ? 'outcome-skipped'
+                            : activeExecutionModal.status === 'timed_out'
+                            ? 'outcome-skipped'
+                            : 'status-invalid'
                         }`}>
-                          {activeExecutionModal.status.toUpperCase()} (Exit Code: {activeExecutionModal.exit_code})
+                          {activeExecutionModal.status.toUpperCase()} (Exit Code: {activeExecutionModal.exit_code ?? 'N/A'})
                         </span>
                       </div>
                       <span className="sub-tag">
-                        Executed at {new Date(activeExecutionModal.executed_at).toLocaleTimeString()}
+                        Executed at {new Date(activeExecutionModal.executed_at).toLocaleString()}
                       </span>
                     </div>
 
-                    {/* Docker Unavailable Diagnostic Warning */}
-                    {activeExecutionModal.status === 'docker_unavailable' && (
+                    {/* Infrastructure / Timeout / Runner Error Banners */}
+                    {activeExecutionModal.status === 'infrastructure_error' && (
                       <div className="status-badge error" style={{ margin: '0.75rem 0' }}>
-                        <strong>⚠️ Docker Sandbox Unavailable:</strong> {activeExecutionModal.error_message || 'Docker daemon is not running on this host. Uploaded code is strictly prevented from executing on the host machine for security.'}
+                        <strong>⚠️ Execution Environment Unavailable:</strong>{' '}
+                        {activeExecutionModal.error_message || 'Docker sandbox is unavailable on this host.'}
+                      </div>
+                    )}
+
+                    {activeExecutionModal.status === 'timed_out' && (
+                      <div className="status-badge error" style={{ margin: '0.75rem 0', borderColor: 'rgba(245, 158, 11, 0.4)', color: '#fbbf24' }}>
+                        <strong>⏱️ Execution Timed Out:</strong>{' '}
+                        {activeExecutionModal.error_message || 'Execution exceeded the configured watchdog timeout and was terminated.'}
+                      </div>
+                    )}
+
+                    {activeExecutionModal.status === 'failed' && activeExecutionModal.error_message && (
+                      <div className="status-badge error" style={{ margin: '0.75rem 0' }}>
+                        <strong>❌ Execution Failed:</strong> {activeExecutionModal.error_message}
                       </div>
                     )}
 
@@ -1008,26 +1139,32 @@ export default function App() {
                     <div className="modal-metrics-grid">
                       <div className="metric-box">
                         <span className="metric-label">Total Tests</span>
-                        <span className="metric-value">🧪 {activeExecutionModal.total_tests}</span>
+                        <span className="metric-value">🧪 {summary.total}</span>
                       </div>
                       <div className="metric-box">
                         <span className="metric-label">Passed</span>
-                        <span className="metric-value" style={{ color: '#34d399' }}>✅ {activeExecutionModal.passed}</span>
+                        <span className="metric-value" style={{ color: '#34d399' }}>✅ {summary.passed}</span>
                       </div>
                       <div className="metric-box">
                         <span className="metric-label">Failed</span>
-                        <span className="metric-value" style={{ color: activeExecutionModal.failed > 0 ? '#f87171' : '#f8fafc' }}>
-                          ❌ {activeExecutionModal.failed}
+                        <span className="metric-value" style={{ color: summary.failed > 0 ? '#f87171' : '#f8fafc' }}>
+                          ❌ {summary.failed}
                         </span>
                       </div>
                       <div className="metric-box">
                         <span className="metric-label">Skipped</span>
-                        <span className="metric-value" style={{ color: activeExecutionModal.skipped > 0 ? '#fbbf24' : '#f8fafc' }}>
-                          ⚠️ {activeExecutionModal.skipped}
+                        <span className="metric-value" style={{ color: summary.skipped > 0 ? '#fbbf24' : '#f8fafc' }}>
+                          ⚠️ {summary.skipped}
+                        </span>
+                      </div>
+                      <div className="metric-box">
+                        <span className="metric-label">Errors</span>
+                        <span className="metric-value" style={{ color: summary.errors > 0 ? '#fca5a5' : '#f8fafc' }}>
+                          💥 {summary.errors}
                         </span>
                       </div>
                       <div className="metric-box highlight">
-                        <span className="metric-label">Execution Time</span>
+                        <span className="metric-label">Duration</span>
                         <span className="metric-value">⚡ {activeExecutionModal.duration_seconds}s</span>
                       </div>
                     </div>
@@ -1038,7 +1175,7 @@ export default function App() {
                         className={`tab-btn ${executionTab === 'tests' ? 'active' : ''}`}
                         onClick={() => setExecutionTab('tests')}
                       >
-                        🧪 Test Cases ({activeExecutionModal.test_cases.length})
+                        🧪 Test Cases ({testsList.length})
                       </button>
                       <button
                         className={`tab-btn ${executionTab === 'stdout' ? 'active' : ''}`}
@@ -1054,10 +1191,10 @@ export default function App() {
                       </button>
                     </div>
 
-                    {/* Tab 1: Test Cases */}
+                    {/* Tab 1: Test Cases with Expandable Failure Details */}
                     {executionTab === 'tests' && (
                       <div className="report-section">
-                        {activeExecutionModal.test_cases.length === 0 ? (
+                        {testsList.length === 0 ? (
                           <div className="empty-state">
                             <p>No individual test cases recorded.</p>
                             {activeExecutionModal.error_message && (
@@ -1066,31 +1203,48 @@ export default function App() {
                           </div>
                         ) : (
                           <div className="test-cases-list">
-                            {activeExecutionModal.test_cases.map((tc, idx) => (
-                              <div
-                                key={idx}
-                                className={`test-case-item ${tc.outcome === 'passed' ? 'passed' : tc.outcome === 'failed' ? 'failed' : ''}`}
-                              >
-                                <div className="test-case-top">
-                                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                                    <span className={`outcome-badge outcome-${tc.outcome}`}>
-                                      {tc.outcome}
-                                    </span>
-                                    <span className="test-case-name">{tc.name}</span>
+                            {testsList.map((tc, idx) => {
+                              const hasDetails = Boolean(tc.failure_message || tc.traceback);
+                              const isExpanded = Boolean(expandedTestNodes[tc.nodeid]);
+                              return (
+                                <div
+                                  key={idx}
+                                  className={`test-case-item ${tc.outcome === 'passed' ? 'passed' : tc.outcome === 'failed' || tc.outcome === 'error' ? 'failed' : ''}`}
+                                >
+                                  <div
+                                    className="test-case-top"
+                                    style={{ cursor: hasDetails ? 'pointer' : 'default' }}
+                                    onClick={() => hasDetails && toggleTestNodeExpanded(tc.nodeid)}
+                                  >
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                                      <span className={`outcome-badge outcome-${tc.outcome}`}>
+                                        {tc.outcome}
+                                      </span>
+                                      <span className="test-case-name">{tc.name}</span>
+                                    </div>
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                                      <span className="test-case-duration">{tc.duration_seconds}s</span>
+                                      {hasDetails && (
+                                        <span className="sub-tag">{isExpanded ? '▲ Hide' : '▼ Details'}</span>
+                                      )}
+                                    </div>
                                   </div>
-                                  <span className="test-case-duration">{tc.duration_seconds}s</span>
+                                  <span className="test-case-file">📁 {tc.file} ({tc.nodeid})</span>
+                                  {hasDetails && isExpanded && (
+                                    <div style={{ marginTop: '0.35rem' }}>
+                                      {tc.failure_message && (
+                                        <div style={{ color: '#f87171', fontSize: '0.8rem', fontWeight: 600, marginBottom: '0.25rem' }}>
+                                          {tc.failure_message}
+                                        </div>
+                                      )}
+                                      {tc.traceback && (
+                                        <pre className="traceback-box">{tc.traceback}</pre>
+                                      )}
+                                    </div>
+                                  )}
                                 </div>
-                                <span className="test-case-file">📁 {tc.file} ({tc.nodeid})</span>
-                                {tc.failure_message && (
-                                  <div style={{ marginTop: '0.35rem', color: '#f87171', fontSize: '0.8rem', fontWeight: 600 }}>
-                                    {tc.failure_message}
-                                  </div>
-                                )}
-                                {tc.traceback && (
-                                  <pre className="traceback-box">{tc.traceback}</pre>
-                                )}
-                              </div>
-                            ))}
+                              );
+                            })}
                           </div>
                         )}
                       </div>
@@ -1101,7 +1255,7 @@ export default function App() {
                       <div className="report-section">
                         <h4>Terminal Standard Output (stdout)</h4>
                         <pre className="terminal-box">
-                          {activeExecutionModal.raw_stdout || '(No standard output generated)'}
+                          {activeExecutionModal.stdout || '(No standard output recorded)'}
                         </pre>
                       </div>
                     )}
@@ -1111,7 +1265,7 @@ export default function App() {
                       <div className="report-section">
                         <h4>Terminal Standard Error (stderr)</h4>
                         <pre className="terminal-box">
-                          {activeExecutionModal.raw_stderr || '(No standard error generated)'}
+                          {activeExecutionModal.stderr || '(No standard error recorded)'}
                         </pre>
                       </div>
                     )}
@@ -1124,6 +1278,83 @@ export default function App() {
                   </div>
                 </div>
               </div>
+              );
+            })()}
+
+            {/* Day 12: Execution History Modal */}
+            {historyModalProject && (
+              <div className="modal-backdrop" onClick={() => setHistoryModalProject(null)}>
+                <div className="modal-card modal-execution" onClick={(e) => e.stopPropagation()}>
+                  <div className="modal-header">
+                    <div>
+                      <span className="project-id-tag">Project #{historyModalProject.id}</span>
+                      <h3>Execution History: {historyModalProject.name}</h3>
+                      <span className="sub-tag">Latest executions shown first (Persisted in SQLite)</span>
+                    </div>
+                    <button className="btn-close" onClick={() => setHistoryModalProject(null)}>✕</button>
+                  </div>
+
+                  <div className="modal-body">
+                    {historyLoading && (
+                      <div className="empty-state">
+                        <span className="dot pulse"></span> Loading execution history...
+                      </div>
+                    )}
+
+                    {historyError && (
+                      <div className="status-badge error">
+                        <strong>Error:</strong> {historyError}
+                      </div>
+                    )}
+
+                    {!historyLoading && !historyError && historyData && historyData.executions.length === 0 && (
+                      <div className="empty-state">
+                        <p>📜 No test executions recorded yet for this project.</p>
+                        <p className="subtext">Click "▶ Run Tests" on the project card to create the first run.</p>
+                      </div>
+                    )}
+
+                    {!historyLoading && !historyError && historyData && historyData.executions.length > 0 && (
+                      <div className="test-cases-list">
+                        {historyData.executions.map((item) => (
+                          <div key={item.execution_id} className="test-case-item" style={{ cursor: 'pointer' }}
+                            onClick={() => handleViewHistoricalExecution(item.project_id, item.execution_id)}
+                          >
+                            <div className="test-case-top">
+                              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                                <span className={`outcome-badge ${
+                                  item.status === 'completed' && item.summary.failed === 0 && item.summary.errors === 0
+                                    ? 'outcome-passed'
+                                    : item.status === 'timed_out'
+                                    ? 'outcome-skipped'
+                                    : 'outcome-failed'
+                                }`}>
+                                  {item.status}
+                                </span>
+                                <span className="test-case-name">Run #{item.execution_id}</span>
+                                <span className="sub-tag">
+                                  ✅ {item.summary.passed} | ❌ {item.summary.failed} | ⚠️ {item.summary.skipped} | 💥 {item.summary.errors}
+                                </span>
+                              </div>
+                              <span className="test-case-duration">{item.duration_seconds}s</span>
+                            </div>
+                            <span className="test-case-file">
+                              🕒 {new Date(item.created_at).toLocaleString()} • Exit Code: {item.exit_code ?? 'N/A'}
+                              {item.error_message ? ` • ${item.error_message}` : ''}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="modal-footer">
+                    <button className="btn-submit" onClick={() => setHistoryModalProject(null)}>
+                      Close History
+                    </button>
+                  </div>
+                </div>
+              </div>
             )}
           </>
         )}
@@ -1131,7 +1362,7 @@ export default function App() {
 
       {/* Footer */}
       <footer className="footer">
-        <p>TestPilot – University Software Testing Platform • Day 11 Pytest Execution Engine Complete</p>
+        <p>TestPilot – University Software Testing Platform • Day 12 Result Processing & Execution History Complete</p>
       </footer>
     </div>
   );

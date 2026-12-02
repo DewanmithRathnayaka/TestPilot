@@ -216,11 +216,11 @@ FAILED tests/test_calc.py::test_subtraction - AssertionError: assert 2 == 1
     svc = PytestExecutionService(docker_manager=mock_docker_mgr)
     resp_a = svc.execute_tests(project_id=1, project_name="Calculator", project_storage_path=temp_dir)
 
-    assert resp_a.status == "success", f"Expected success, got {resp_a.status}"
+    assert resp_a.status == "completed", f"Expected completed, got {resp_a.status}"
     assert resp_a.exit_code == 0
-    assert resp_a.passed == 2
-    assert resp_a.failed == 0
-    assert resp_a.total_tests == 2
+    assert resp_a.summary.passed == 2
+    assert resp_a.summary.failed == 0
+    assert resp_a.summary.total == 2
     passed_count += 1
     print("✓ [06/18] ExecutionService: Situation A - Successful test suite executed with exit code 0")
 
@@ -252,11 +252,11 @@ FAILED tests/test_calc.py::test_subtraction - AssertionError: assert 2 == 1
     )
 
     resp_b = svc.execute_tests(project_id=1, project_name="Calculator", project_storage_path=temp_dir)
-    assert resp_b.status == "failed"
+    assert resp_b.status == "completed"
     assert resp_b.exit_code == 1
-    assert resp_b.failed == 1
-    assert resp_b.passed == 1
-    assert "assert 2 == 999" in (resp_b.test_cases[1].failure_message or "")
+    assert resp_b.summary.failed == 1
+    assert resp_b.summary.passed == 1
+    assert "assert 2 == 999" in (resp_b.tests[1].failure_message or "")
     passed_count += 1
     print("✓ [07/18] ExecutionService: Situation B - Test failures correctly categorized with exit code 1")
 
@@ -280,9 +280,9 @@ FAILED tests/test_calc.py::test_subtraction - AssertionError: assert 2 == 1
     )
 
     resp_c = svc.execute_tests(project_id=1, project_name="Calculator", project_storage_path=temp_dir)
-    assert resp_c.status == "success"
-    assert resp_c.skipped == 1
-    assert resp_c.passed == 1
+    assert resp_c.status == "completed"
+    assert resp_c.summary.skipped == 1
+    assert resp_c.summary.passed == 1
     passed_count += 1
     print("✓ [08/18] ExecutionService: Situation C - Skipped tests parsed and counted accurately")
 
@@ -291,7 +291,7 @@ FAILED tests/test_calc.py::test_subtraction - AssertionError: assert 2 == 1
     # -------------------------------------------------------------
     empty_temp = tempfile.mkdtemp(prefix="testpilot_no_tests_")
     resp_no_tests = svc.execute_tests(project_id=99, project_name="NoTests", project_storage_path=empty_temp)
-    assert resp_no_tests.status == "error"
+    assert resp_no_tests.status == "failed"
     assert "tests/" in (resp_no_tests.error_message or "")
     shutil.rmtree(empty_temp, ignore_errors=True)
     passed_count += 1
@@ -301,7 +301,7 @@ FAILED tests/test_calc.py::test_subtraction - AssertionError: assert 2 == 1
     # 10. ExecutionService: Situation D - Non-existent storage path
     # -------------------------------------------------------------
     resp_no_path = svc.execute_tests(project_id=99, project_name="Missing", project_storage_path="/non/existent/path/xyz")
-    assert resp_no_path.status == "error"
+    assert resp_no_path.status == "failed"
     assert "not found" in (resp_no_path.error_message or "").lower()
     passed_count += 1
     print("✓ [10/18] ExecutionService: Situation D - Handled non-existent storage path gracefully")
@@ -321,10 +321,10 @@ FAILED tests/test_calc.py::test_subtraction - AssertionError: assert 2 == 1
         project_storage_path=temp_dir,
         timeout_seconds=0.1
     )
-    assert resp_timeout.status == "timeout"
+    assert resp_timeout.status == "timed_out"
     assert resp_timeout.exit_code == 124
     passed_count += 1
-    print("✓ [11/18] ExecutionService: Situation E - Watchdog timeout handled with exit code 124 and status 'timeout'")
+    print("✓ [11/18] ExecutionService: Situation E - Watchdog timeout handled with exit code 124 and status 'timed_out'")
 
     # -------------------------------------------------------------
     # 12. ExecutionService: Cleanup guarantee - container removed
@@ -370,7 +370,7 @@ FAILED tests/test_calc.py::test_subtraction - AssertionError: assert 2 == 1
     svc_down = PytestExecutionService(docker_manager=mock_docker_down)
 
     resp_down = svc_down.execute_tests(project_id=1, project_name="Calculator", project_storage_path=temp_dir)
-    assert resp_down.status == "docker_unavailable"
+    assert resp_down.status == "infrastructure_error"
     assert resp_down.exit_code == -1
     assert "Docker is not available" in (resp_down.error_message or "")
     passed_count += 1
@@ -466,18 +466,31 @@ FAILED tests/test_calc.py::test_subtraction - AssertionError: assert 2 == 1
     mock_api_resp = TestExecutionResponse(
         project_id=proj_a.id,
         project_name=proj_a.name,
-        status="success",
+        status="completed",
         exit_code=0,
+        summary={"total": 2, "passed": 2, "failed": 0, "skipped": 0, "errors": 0},
         total_tests=2,
         passed_tests=2,
         failed_tests=0,
         skipped_tests=0,
         error_tests=0,
-        passed=2,
-        failed=0,
-        skipped=0,
-        errors=0,
         duration_seconds=0.15,
+        tests=[
+            TestCaseResult(
+                nodeid="tests/test_calc.py::test_add",
+                name="test_add",
+                file="tests/test_calc.py",
+                outcome="passed",
+                duration_seconds=0.07
+            ),
+            TestCaseResult(
+                nodeid="tests/test_calc.py::test_sub",
+                name="test_sub",
+                file="tests/test_calc.py",
+                outcome="passed",
+                duration_seconds=0.08
+            )
+        ],
         test_cases=[
             TestCaseResult(
                 nodeid="tests/test_calc.py::test_add",
@@ -494,8 +507,8 @@ FAILED tests/test_calc.py::test_subtraction - AssertionError: assert 2 == 1
                 duration_seconds=0.08
             )
         ],
-        raw_stdout="tests/test_calc.py .. [100%]\n2 passed in 0.15s",
-        raw_stderr="",
+        stdout="tests/test_calc.py .. [100%]\n2 passed in 0.15s",
+        stderr="",
         executed_at="2026-11-30T12:00:00"
     )
 
@@ -508,9 +521,10 @@ FAILED tests/test_calc.py::test_subtraction - AssertionError: assert 2 == 1
     assert res_ok.status_code == 200, f"Expected 200, got {res_ok.status_code}: {res_ok.text}"
     data = res_ok.json()
     assert data["project_id"] == proj_a.id
-    assert data["status"] == "success"
-    assert data["passed"] == 2
-    assert len(data["test_cases"]) == 2
+    assert data["status"] == "completed"
+    assert data["summary"]["passed"] == 2
+    assert len(data["tests"]) == 2
+    assert data["execution_id"] is not None
 
     # Verify SQLite DB status updated to "Tested"
     db.refresh(proj_a)

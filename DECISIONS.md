@@ -132,3 +132,16 @@ This document records the foundational architectural and technical decisions mad
   - Guarantee container removal (`remove_container(force=True)`) and host workspace cleanup (`shutil.rmtree`) in `finally` blocks under all execution conditions.
   - Expose `POST /api/projects/{project_id}/run-tests` with JWT authentication, project ownership authorization, and SQLite status synchronization to `"Tested"`.
 - **Consequences:** Safe, leak-proof, zero-host-execution testing engine that produces rich, structured test outcomes for the frontend without compromising host security.
+
+---
+
+## ADR-019: Structured Result Processing, Status Separation, and Relational Execution History
+- **Status:** Accepted (Day 12)
+- **Context:** Raw terminal output from Pytest is fragile to parse with regular expressions, and mixing runner failures (timeouts, Docker unavailability, malformed reports) with assertion failures confuses users. Additionally, test execution results must be persisted in SQLite for historical inspection without bloating the database with unbounded tracebacks.
+- **Decision:**
+  - Strictly separate **execution status** (`completed`, `failed`, `timed_out`, `infrastructure_error`) from **individual test outcomes** (`passed`, `failed`, `skipped`, `error`). A test run where 4 tests pass and 1 assertion fails has execution status `completed`.
+  - Use a relational SQLite schema (`TestExecution` + `TestCaseResultRecord` in `app/models/test_execution.py`) rather than a single unindexed JSON blob, enabling fast paginated history queries, SQL-level filtering, and clean cascade deletion while bounding `failure_message` (500 chars) and `traceback` (4000 chars).
+  - Recompute `TestSummary` totals from extracted `TestCaseResult` records whenever individual results are present, preventing inconsistent report metadata.
+  - Reject missing, malformed, oversized (> 2 MB), and empty (`exit_code=5`) reports as `failed` rather than reporting false success.
+  - Expose `GET /api/projects/{project_id}/executions` (latest-first, paginated) and `GET /api/projects/{project_id}/executions/{execution_id}` with strict JWT authentication and ownership checks.
+- **Consequences:** Predictable, schema-validated test reports, full execution audit history in SQLite, and clean separation between infrastructure/runner faults and student code assertion failures.
