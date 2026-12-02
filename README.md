@@ -1,6 +1,6 @@
 # TestPilot – Automated Software Testing Platform
 
-[![Project Status: Day 12 Complete](https://img.shields.io/badge/Status-Day%2012%20Structured%20Reporting%20%26%20History%20Complete-brightgreen.svg)](#)
+[![Project Status: Day 13 Complete](https://img.shields.io/badge/Status-Day%2013%20Execution%20History%20%26%20DB%20Integration%20Complete-brightgreen.svg)](#)
 [![Python](https://img.shields.io/badge/Backend-FastAPI%20%7C%20Python%203.12-brightgreen.svg)](#)
 [![Security](https://img.shields.io/badge/Security-Zip%20Slip%20Guard%20%7C%20Argon2id%20%7C%20Hardened%20Sandbox-blue.svg)](#)
 [![Database](https://img.shields.io/badge/Database-SQLite%20%7C%20SQLAlchemy%202.1-blue.svg)](#)
@@ -80,6 +80,7 @@ TestPilot/
 │   ├── test_sandbox_security.py <-- Day 10 Sandbox security verification test suite (20 tests)
 │   ├── test_execution.py        <-- Day 11 Pytest execution engine test suite (18 tests)
 │   ├── test_result_processing.py<-- Day 12 Result processing & history test suite (20 tests)
+│   ├── test_execution_history.py<-- Day 13 Execution history & DB integration suite (20 tests)
 │   └── .env.example
 │
 ├── docker/                      <-- Docker runner environments
@@ -138,7 +139,7 @@ npm run dev
 ```
 - Frontend Dashboard: `http://localhost:5173`
 
-### Running the Full Automated Test Pipeline (163 Tests)
+### Running the Full Automated Test Pipeline (183 Tests)
 ```bash
 python backend/test_api.py
 python backend/test_database.py
@@ -149,6 +150,7 @@ python backend/test_docker.py
 python backend/test_sandbox_security.py
 python backend/test_execution.py
 python backend/test_result_processing.py
+python backend/test_execution_history.py
 ```
 
 ---

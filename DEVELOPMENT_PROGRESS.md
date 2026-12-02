@@ -238,6 +238,22 @@ This document tracks daily milestones, completed objectives, and upcoming phases
     - **163 / 163 automated tests passing with 100% success rate** across 9 test suites (`test_api.py`, `test_database.py`, `test_auth.py`, `test_upload.py`, `test_analysis.py`, `test_docker.py`, `test_sandbox_security.py`, `test_execution.py`, `test_result_processing.py`).
   - Note: Docker is not installed on the local Windows host, so container execution tests use mocked Docker SDK / report fixtures; live Docker cgroup enforcement remains pending a Docker-enabled host.
 
+- [x] **Day 13: Test Execution History & Database Integration**
+  - Extended SQLAlchemy relationships (`backend/app/models/user.py`, `backend/app/models/test_execution.py`) with bidirectional `User <-> TestExecution` and `Project <-> TestExecution <-> TestCaseResultRecord` cascade links.
+  - Hardened execution lifecycle persistence (`backend/app/api/projects.py`):
+    - Creates `TestExecution` with initial `running` status once pre-execution checks pass.
+    - Wraps `execution_service.run_project_tests()` in `try/except`, updating `running -> failed` on unexpected backend exceptions and rolling back safely on DB errors.
+  - Upgraded `GET /api/projects/{project_id}/executions`:
+    - Added predictable `page` / `page_size` (max 50) pagination returning `items`, `total`, `page`, `page_size`, `total_pages`.
+    - Added SQL-computed `ProjectExecutionStatistics` (`total_executions`, `successful_executions`, `executions_with_failed_tests`, `timed_out_executions`, `infrastructure_error_executions`, `most_recent_execution_at`, `latest_execution_status`).
+    - Stable sort order: `created_at DESC, id DESC`.
+  - Enhanced React frontend (`frontend/src/App.tsx`):
+    - Added project-level execution statistics cards and `◀ Previous` / `Next ▶` pagination controls in the Execution History modal.
+    - Verified `tsc && vite build` compiles cleanly (628ms).
+  - Created `backend/test_execution_history.py` (20 tests covering DB relationships, persistence, pagination, sorting, ownership 403, cross-project 404, and all execution workflow outcomes).
+  - Full automated regression test pipeline passing across Days 3–13:
+    - **183 / 183 automated tests passing with 100% success rate** across 10 test suites.
+
 ---
 
 ### 📍 Week 3: Frontend Dashboard, PDF Reporting & Final Evaluation

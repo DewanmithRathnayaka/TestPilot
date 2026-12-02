@@ -8,9 +8,11 @@ Implements CRUD endpoints and secure ZIP upload handling for software projects:
 - PUT    /api/projects/{id}        (Update project details)
 - DELETE /api/projects/{id}        (Delete project record)
 """
-from typing import List
+import math
+from typing import List, Optional
 from pathlib import Path
 from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile, File, status
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.db.session import get_db
@@ -20,6 +22,8 @@ from app.models.test_execution import TestExecution, TestCaseResultRecord
 from app.schemas.project import ProjectCreate, ProjectUpdate, ProjectResponse
 from app.schemas.analysis import ProjectAnalysisResponse
 from app.schemas.execution import (
+    ExecutionStatus,
+    ProjectExecutionStatistics,
     TestCaseResult,
     TestExecutionHistoryItem,
     TestExecutionHistoryResponse,
@@ -351,52 +355,88 @@ def run_project_tests(
             detail="Cannot execute tests: Project failed static structural or syntax validation."
         )
 
-    # Execute tests via isolated execution service
-    result = execution_service.run_project_tests(
-        project_id=project.id,
-        project_name=project.name,
-        storage_path=project.storage_path
-    )
-
-    # Persist execution record & individual test case results in SQLite
+    # 1. Create initial execution record with 'running' status
     db_exec = TestExecution(
         project_id=project.id,
         user_id=current_user.id,
-        status=result.status,
-        total_tests=result.summary.total,
-        passed_tests=result.summary.passed,
-        failed_tests=result.summary.failed,
-        skipped_tests=result.summary.skipped,
-        error_tests=result.summary.errors,
-        duration_seconds=result.duration_seconds,
-        exit_code=result.exit_code,
-        error_message=_truncate(result.error_message, MAX_FAILURE_MESSAGE_CHARS),
+        status=ExecutionStatus.RUNNING.value,
+        total_tests=0,
+        passed_tests=0,
+        failed_tests=0,
+        skipped_tests=0,
+        error_tests=0,
+        duration_seconds=0.0,
     )
     db.add(db_exec)
-    db.flush()
-
-    cases = result.tests or result.test_cases
-    for tc in cases:
-        db.add(
-            TestCaseResultRecord(
-                execution_id=db_exec.id,
-                nodeid=tc.nodeid[:300],
-                name=tc.name[:150],
-                file=tc.file[:255],
-                outcome=tc.outcome[:30],
-                duration_seconds=tc.duration_seconds,
-                failure_message=_truncate(tc.failure_message, MAX_FAILURE_MESSAGE_CHARS),
-                traceback=_truncate(tc.traceback, MAX_TRACEBACK_CHARS),
-            )
-        )
-
-    # Synchronize project status in SQLite
-    if result.status in ("completed", "failed"):
-        project.status = "Tested"
-
     db.commit()
     db.refresh(db_exec)
-    result.execution_id = str(db_exec.id)
+
+    # 2. Execute tests via isolated execution service
+    try:
+        result = execution_service.run_project_tests(
+            project_id=project.id,
+            project_name=project.name,
+            storage_path=project.storage_path
+        )
+    except Exception as exc:
+        # Update execution record safely on unexpected backend exception
+        db_exec.status = ExecutionStatus.FAILED.value
+        db_exec.exit_code = -1
+        db_exec.error_message = _truncate(
+            f"Unexpected execution error: {type(exc).__name__}: {str(exc)}",
+            MAX_FAILURE_MESSAGE_CHARS,
+        )
+        db.commit()
+        return TestExecutionResponse(
+            execution_id=str(db_exec.id),
+            project_id=project.id,
+            project_name=project.name,
+            status=ExecutionStatus.FAILED.value,
+            summary=TestSummary(),
+            exit_code=-1,
+            error_message=db_exec.error_message,
+            executed_at=db_exec.created_at.isoformat(),
+        )
+
+    # 3. Update execution record & persist individual test case results
+    try:
+        db_exec.status = result.status
+        db_exec.total_tests = result.summary.total
+        db_exec.passed_tests = result.summary.passed
+        db_exec.failed_tests = result.summary.failed
+        db_exec.skipped_tests = result.summary.skipped
+        db_exec.error_tests = result.summary.errors
+        db_exec.duration_seconds = result.duration_seconds
+        db_exec.exit_code = result.exit_code
+        db_exec.error_message = _truncate(result.error_message, MAX_FAILURE_MESSAGE_CHARS)
+
+        cases = result.tests or result.test_cases
+        for tc in cases:
+            db.add(
+                TestCaseResultRecord(
+                    execution_id=db_exec.id,
+                    nodeid=tc.nodeid[:300],
+                    name=tc.name[:150],
+                    file=tc.file[:255],
+                    outcome=tc.outcome[:30],
+                    duration_seconds=tc.duration_seconds,
+                    failure_message=_truncate(tc.failure_message, MAX_FAILURE_MESSAGE_CHARS),
+                    traceback=_truncate(tc.traceback, MAX_TRACEBACK_CHARS),
+                )
+            )
+
+        if result.status in ("completed", "failed"):
+            project.status = "Tested"
+
+        db.commit()
+        db.refresh(db_exec)
+        result.execution_id = str(db_exec.id)
+    except Exception as db_exc:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Test execution finished but failed to save execution history: {type(db_exc).__name__}",
+        )
 
     return result
 
@@ -417,6 +457,41 @@ def _get_owned_project(project_id: int, current_user: User, db: Session) -> Proj
     return project
 
 
+def _compute_project_statistics(project_id: int, db: Session) -> ProjectExecutionStatistics:
+    """Computes project-level execution statistics using SQL queries (no full-table load)."""
+    base = db.query(TestExecution).filter(TestExecution.project_id == project_id)
+    total_executions = base.count()
+    if total_executions == 0:
+        return ProjectExecutionStatistics()
+
+    successful_executions = base.filter(
+        TestExecution.status == ExecutionStatus.COMPLETED.value,
+        TestExecution.failed_tests == 0,
+        TestExecution.error_tests == 0,
+    ).count()
+    executions_with_failed_tests = base.filter(
+        TestExecution.status == ExecutionStatus.COMPLETED.value,
+        (TestExecution.failed_tests > 0) | (TestExecution.error_tests > 0),
+    ).count()
+    timed_out_executions = base.filter(
+        TestExecution.status == ExecutionStatus.TIMED_OUT.value
+    ).count()
+    infrastructure_error_executions = base.filter(
+        TestExecution.status == ExecutionStatus.INFRASTRUCTURE_ERROR.value
+    ).count()
+
+    latest = base.order_by(TestExecution.created_at.desc(), TestExecution.id.desc()).first()
+    return ProjectExecutionStatistics(
+        total_executions=total_executions,
+        successful_executions=successful_executions,
+        executions_with_failed_tests=executions_with_failed_tests,
+        timed_out_executions=timed_out_executions,
+        infrastructure_error_executions=infrastructure_error_executions,
+        most_recent_execution_at=latest.created_at if latest else None,
+        latest_execution_status=latest.status if latest else None,
+    )
+
+
 @router.get(
     "/{project_id}/executions",
     response_model=TestExecutionHistoryResponse,
@@ -425,23 +500,32 @@ def _get_owned_project(project_id: int, current_user: User, db: Session) -> Proj
 )
 def list_project_executions(
     project_id: int,
-    skip: int = Query(0, ge=0, description="Number of execution records to skip"),
-    limit: int = Query(20, ge=1, le=100, description="Maximum execution records to return"),
+    page: int = Query(1, ge=1, description="1-based page number"),
+    page_size: int = Query(10, ge=1, le=50, description="Items per page (max 50)"),
+    skip: Optional[int] = Query(None, ge=0, description="Optional offset override"),
+    limit: Optional[int] = Query(None, ge=1, le=50, description="Optional limit override"),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> TestExecutionHistoryResponse:
     """
     Returns paginated historical test execution summaries for an owned project,
-    ordered from newest to oldest. Never exposes internal paths or Docker info.
+    ordered from newest to oldest (created_at DESC, id DESC).
+    Never exposes internal paths, Docker info, or heavy tracebacks.
     """
     _get_owned_project(project_id, current_user, db)
 
+    eff_limit = limit if limit is not None else page_size
+    eff_skip = skip if skip is not None else (page - 1) * eff_limit
+    eff_page = (eff_skip // eff_limit) + 1 if skip is not None else page
+
     base_query = db.query(TestExecution).filter(TestExecution.project_id == project_id)
     total = base_query.count()
+    total_pages = math.ceil(total / eff_limit) if total > 0 else 0
+
     rows = (
         base_query.order_by(TestExecution.created_at.desc(), TestExecution.id.desc())
-        .offset(skip)
-        .limit(limit)
+        .offset(eff_skip)
+        .limit(eff_limit)
         .all()
     )
 
@@ -465,12 +549,19 @@ def list_project_executions(
         for row in rows
     ]
 
+    stats = _compute_project_statistics(project_id, db)
+
     return TestExecutionHistoryResponse(
         project_id=project_id,
-        total=total,
-        skip=skip,
-        limit=limit,
+        items=items,
         executions=items,
+        total=total,
+        page=eff_page,
+        page_size=eff_limit,
+        total_pages=total_pages,
+        skip=eff_skip,
+        limit=eff_limit,
+        statistics=stats,
     )
 
 

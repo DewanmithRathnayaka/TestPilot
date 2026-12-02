@@ -12,11 +12,13 @@ from pydantic import BaseModel, Field
 class ExecutionStatus(str, Enum):
     """
     Execution-level status (distinct from individual test outcomes).
+    - running: Execution has started and is currently in progress.
     - completed: The test runner finished executing (tests may have passed, failed, or been skipped).
     - failed: The test runner could not complete normally (collection error, syntax error, missing/malformed report).
     - timed_out: Execution exceeded the configured watchdog timeout and was terminated.
     - infrastructure_error: Execution environment (Docker daemon or runner image) was unavailable.
     """
+    RUNNING = "running"
     COMPLETED = "completed"
     FAILED = "failed"
     TIMED_OUT = "timed_out"
@@ -90,10 +92,26 @@ class TestExecutionHistoryItem(BaseModel):
     created_at: datetime
 
 
+class ProjectExecutionStatistics(BaseModel):
+    """Project-level execution statistics computed from authorized SQLite records."""
+    total_executions: int = 0
+    successful_executions: int = 0
+    executions_with_failed_tests: int = 0
+    timed_out_executions: int = 0
+    infrastructure_error_executions: int = 0
+    most_recent_execution_at: Optional[datetime] = None
+    latest_execution_status: Optional[str] = None
+
+
 class TestExecutionHistoryResponse(BaseModel):
     """Paginated list of historical test executions for a project."""
     project_id: int
+    items: List[TestExecutionHistoryItem] = Field(default_factory=list)
+    executions: List[TestExecutionHistoryItem] = Field(default_factory=list)
     total: int
+    page: int
+    page_size: int
+    total_pages: int
     skip: int
     limit: int
-    executions: List[TestExecutionHistoryItem] = Field(default_factory=list)
+    statistics: ProjectExecutionStatistics = Field(default_factory=ProjectExecutionStatistics)

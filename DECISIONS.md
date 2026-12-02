@@ -145,3 +145,15 @@ This document records the foundational architectural and technical decisions mad
   - Reject missing, malformed, oversized (> 2 MB), and empty (`exit_code=5`) reports as `failed` rather than reporting false success.
   - Expose `GET /api/projects/{project_id}/executions` (latest-first, paginated) and `GET /api/projects/{project_id}/executions/{execution_id}` with strict JWT authentication and ownership checks.
 - **Consequences:** Predictable, schema-validated test reports, full execution audit history in SQLite, and clean separation between infrastructure/runner faults and student code assertion failures.
+
+---
+
+## ADR-020: Execution Lifecycle Tracking (`running` -> Final State), Page-Based Pagination, and SQL Statistics
+- **Status:** Accepted (Day 13)
+- **Context:** Execution history needs predictable page-based navigation (`page`, `page_size`), project-level summary analytics without loading full tables into Python memory, and crash-safe lifecycle tracking so unexpected backend errors do not leave orphaned or unrecorded runs.
+- **Decision:**
+  - Create `TestExecution` with initial status `running` only after authentication, ownership, and storage checks succeed (avoiding noisy audit rows for rejected 401/403/400 requests).
+  - Wrap container execution in `try/except` to transition `running -> failed` on unexpected exceptions, and commit individual `TestCaseResultRecord` rows atomically in a transaction.
+  - Standardize `GET /api/projects/{project_id}/executions` on `page` (1-based) and `page_size` (max 50), sorted deterministically by `(created_at DESC, id DESC)`, returning `items`, `total`, `page`, `page_size`, `total_pages`, and SQL-aggregated `statistics`.
+  - Enforce cascading retention (`ondelete="CASCADE"`) when a parent `Project` or `User` is deleted so no orphaned `TestExecution` or `TestCaseResultRecord` rows remain.
+- **Consequences:** Reliable execution history audit trail, bounded memory/query overhead via SQL `OFFSET`/`LIMIT` and `COUNT()`, and clear separation between infrastructure faults and test assertion failures in project statistics.

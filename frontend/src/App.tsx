@@ -118,12 +118,27 @@ interface TestExecutionHistoryItem {
   created_at: string;
 }
 
+interface ProjectExecutionStatistics {
+  total_executions: number;
+  successful_executions: number;
+  executions_with_failed_tests: number;
+  timed_out_executions: number;
+  infrastructure_error_executions: number;
+  most_recent_execution_at: string | null;
+  latest_execution_status: string | null;
+}
+
 interface TestExecutionHistoryResponse {
   project_id: number;
+  items: TestExecutionHistoryItem[];
+  executions: TestExecutionHistoryItem[];
   total: number;
+  page: number;
+  page_size: number;
+  total_pages: number;
   skip: number;
   limit: number;
-  executions: TestExecutionHistoryItem[];
+  statistics: ProjectExecutionStatistics;
 }
 
 export default function App() {
@@ -472,16 +487,15 @@ export default function App() {
     }
   };
 
-  // Handle Day 12 Execution History Fetch
-  const handleFetchExecutions = async (project: Project) => {
+  // Handle Day 12 & 13 Execution History Fetch (Paginated)
+  const handleFetchExecutions = async (project: Project, page: number = 1) => {
     if (!token) return;
     setHistoryModalProject(project);
     setHistoryLoading(true);
     setHistoryError(null);
-    setHistoryData(null);
 
     try {
-      const res = await fetch(`${API_ENDPOINTS.PROJECT_EXECUTIONS(project.id)}?skip=0&limit=20`, {
+      const res = await fetch(`${API_ENDPOINTS.PROJECT_EXECUTIONS(project.id)}?page=${page}&page_size=10`, {
         headers: { Authorization: `Bearer ${token}` },
       });
       const data = await res.json();
@@ -1307,44 +1321,101 @@ export default function App() {
                       </div>
                     )}
 
-                    {!historyLoading && !historyError && historyData && historyData.executions.length === 0 && (
+                    {!historyLoading && !historyError && historyData && historyData.statistics && (
+                      <div className="modal-metrics-grid" style={{ marginBottom: '1rem' }}>
+                        <div className="metric-box">
+                          <span className="metric-label">Total Runs</span>
+                          <span className="metric-value">📊 {historyData.statistics.total_executions}</span>
+                        </div>
+                        <div className="metric-box">
+                          <span className="metric-label">All-Pass Runs</span>
+                          <span className="metric-value" style={{ color: '#34d399' }}>
+                            ✅ {historyData.statistics.successful_executions}
+                          </span>
+                        </div>
+                        <div className="metric-box">
+                          <span className="metric-label">Runs w/ Failures</span>
+                          <span className="metric-value" style={{ color: '#f87171' }}>
+                            ❌ {historyData.statistics.executions_with_failed_tests}
+                          </span>
+                        </div>
+                        <div className="metric-box">
+                          <span className="metric-label">Timeouts / Infra</span>
+                          <span className="metric-value" style={{ color: '#fbbf24' }}>
+                            ⏱️ {historyData.statistics.timed_out_executions + historyData.statistics.infrastructure_error_executions}
+                          </span>
+                        </div>
+                        <div className="metric-box highlight">
+                          <span className="metric-label">Latest Status</span>
+                          <span className="metric-value" style={{ fontSize: '0.9rem' }}>
+                            {historyData.statistics.latest_execution_status?.toUpperCase() || 'NONE'}
+                          </span>
+                        </div>
+                      </div>
+                    )}
+
+                    {!historyLoading && !historyError && historyData && historyData.items.length === 0 && (
                       <div className="empty-state">
                         <p>📜 No test executions recorded yet for this project.</p>
                         <p className="subtext">Click "▶ Run Tests" on the project card to create the first run.</p>
                       </div>
                     )}
 
-                    {!historyLoading && !historyError && historyData && historyData.executions.length > 0 && (
-                      <div className="test-cases-list">
-                        {historyData.executions.map((item) => (
-                          <div key={item.execution_id} className="test-case-item" style={{ cursor: 'pointer' }}
-                            onClick={() => handleViewHistoricalExecution(item.project_id, item.execution_id)}
-                          >
-                            <div className="test-case-top">
-                              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                                <span className={`outcome-badge ${
-                                  item.status === 'completed' && item.summary.failed === 0 && item.summary.errors === 0
-                                    ? 'outcome-passed'
-                                    : item.status === 'timed_out'
-                                    ? 'outcome-skipped'
-                                    : 'outcome-failed'
-                                }`}>
-                                  {item.status}
-                                </span>
-                                <span className="test-case-name">Run #{item.execution_id}</span>
-                                <span className="sub-tag">
-                                  ✅ {item.summary.passed} | ❌ {item.summary.failed} | ⚠️ {item.summary.skipped} | 💥 {item.summary.errors}
-                                </span>
+                    {!historyLoading && !historyError && historyData && historyData.items.length > 0 && (
+                      <>
+                        <div className="test-cases-list">
+                          {historyData.items.map((item) => (
+                            <div key={item.execution_id} className="test-case-item" style={{ cursor: 'pointer' }}
+                              onClick={() => handleViewHistoricalExecution(item.project_id, item.execution_id)}
+                            >
+                              <div className="test-case-top">
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                                  <span className={`outcome-badge ${
+                                    item.status === 'completed' && item.summary.failed === 0 && item.summary.errors === 0
+                                      ? 'outcome-passed'
+                                      : item.status === 'timed_out'
+                                      ? 'outcome-skipped'
+                                      : 'outcome-failed'
+                                  }`}>
+                                    {item.status}
+                                  </span>
+                                  <span className="test-case-name">Run #{item.execution_id}</span>
+                                  <span className="sub-tag">
+                                    🧪 {item.summary.total} | ✅ {item.summary.passed} | ❌ {item.summary.failed} | ⚠️ {item.summary.skipped}
+                                  </span>
+                                </div>
+                                <span className="test-case-duration">{item.duration_seconds}s</span>
                               </div>
-                              <span className="test-case-duration">{item.duration_seconds}s</span>
+                              <span className="test-case-file">
+                                🕒 {new Date(item.created_at).toLocaleString()} • Exit Code: {item.exit_code ?? 'N/A'}
+                                {item.error_message ? ` • ${item.error_message}` : ''}
+                              </span>
                             </div>
-                            <span className="test-case-file">
-                              🕒 {new Date(item.created_at).toLocaleString()} • Exit Code: {item.exit_code ?? 'N/A'}
-                              {item.error_message ? ` • ${item.error_message}` : ''}
+                          ))}
+                        </div>
+
+                        {historyData.total_pages > 1 && (
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '1rem' }}>
+                            <button
+                              className="btn-view-report"
+                              disabled={historyData.page <= 1}
+                              onClick={() => handleFetchExecutions(historyModalProject, historyData.page - 1)}
+                            >
+                              ◀ Previous
+                            </button>
+                            <span className="sub-tag">
+                              Page {historyData.page} of {historyData.total_pages} ({historyData.total} total runs)
                             </span>
+                            <button
+                              className="btn-view-report"
+                              disabled={historyData.page >= historyData.total_pages}
+                              onClick={() => handleFetchExecutions(historyModalProject, historyData.page + 1)}
+                            >
+                              Next ▶
+                            </button>
                           </div>
-                        ))}
-                      </div>
+                        )}
+                      </>
                     )}
                   </div>
 
@@ -1362,7 +1433,7 @@ export default function App() {
 
       {/* Footer */}
       <footer className="footer">
-        <p>TestPilot – University Software Testing Platform • Day 12 Result Processing & Execution History Complete</p>
+        <p>TestPilot – University Software Testing Platform • Day 13 Execution History & Database Integration Complete</p>
       </footer>
     </div>
   );

@@ -125,5 +125,6 @@ For production environments beyond university assignments, platforms running unt
 | **Cross-tenant execution authorization** | `projects.py` (`POST /run-tests` 403 Forbidden) | Automated test `test_execution.py` (Tests 15, 16) | ✅ Verified |
 | **Report size & path traversal guard** | `result_parser.py` (`MAX_REPORT_SIZE_BYTES`, `resolve()`) | Automated test `test_result_processing.py` (Test 12) | ✅ Verified |
 | **Bounded traceback persistence** | `result_parser.py`, `projects.py` (`_truncate`) | Automated test `test_result_processing.py` (Test 20) | ✅ Verified |
-| **Execution history ownership** | `projects.py` (`GET /executions` 403 Forbidden) | Automated test `test_result_processing.py` (Test 19) | ✅ Verified |
+| **Execution history ownership** | `projects.py` (`GET /executions` 403 Forbidden) | Automated test `test_result_processing.py` (Test 19) & `test_execution_history.py` (Test 12) | ✅ Verified |
+| **Cross-project execution isolation** | `projects.py` (`GET /executions/{exec_id}` 404) | Automated test `test_execution_history.py` (Test 13) | ✅ Verified |
 | **Live cgroup enforcement** | Linux kernel cgroup controller | Requires active Linux Docker daemon | ⏳ Planned upon Docker setup |

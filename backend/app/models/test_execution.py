@@ -49,6 +49,7 @@ class TestExecution(Base):
     )
 
     project = relationship("Project", back_populates="executions")
+    user = relationship("User", back_populates="executions")
     test_cases = relationship(
         "TestCaseResultRecord",
         back_populates="execution",
