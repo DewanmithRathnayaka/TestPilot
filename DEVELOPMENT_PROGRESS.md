@@ -264,4 +264,13 @@ This document tracks daily milestones, completed objectives, and upcoming phases
 ---
 
 ### 📍 Week 3: Frontend Dashboard, PDF Reporting & Final Evaluation
-*(Days 15–21: Dashboard UI, PDF reporting engine, security penetration tests, evaluator presentation)*
+
+- [x] **Day 15: React Frontend Development & Dashboard UI**
+  - Installed `react-router-dom`, `lucide-react`, `tailwindcss`, and `@tailwindcss/vite` in `frontend/`.
+  - Organized `frontend/src/` into modular folders: `components/layout/`, `components/common/`, `pages/`, `routes/`, `data/`, and `types/`.
+  - Built reusable components: `AppLayout`, `Sidebar` (responsive fixed rail on desktop, slide-over drawer on mobile), `TopNavbar`, `PageHeader`, `StatCard`, `Button`, `EmptyState`, `LoadingState`, and `StatusBadge`.
+  - Created TypeScript interfaces in `frontend/src/types/index.ts` (`Project`, `TestExecution`, `TestCaseResult`, `DashboardStats`, `ExecutionReportItem`).
+  - Created isolated Day 15 mock data files (`mockDashboard.ts`, `mockProjects.ts`, `mockExecutions.ts`) — zero fake backend API calls.
+  - Built 7 pages: `DashboardPage`, `ProjectsPage` (with live search), `ExecutionsPage` (with working All/Passed/Failed/Timed out filters), `ExecutionDetailsPage` (with expandable tracebacks), `ReportsPage` (PDF download placeholder), `SettingsPage`, and `NotFoundPage`.
+  - Verified `npx tsc --noEmit` (0 errors) and `npm run build` (`vite build` succeeded in 2.44s).
+  - Verified backend QA suite (`test_qa_verification.py`: 15/15 passed) remains unaffected.

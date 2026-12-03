@@ -1,6 +1,6 @@
 # TestPilot – Automated Software Testing Platform
 
-[![Project Status: Day 13 Complete](https://img.shields.io/badge/Status-Day%2013%20Execution%20History%20%26%20DB%20Integration%20Complete-brightgreen.svg)](#)
+[![Project Status: Day 15 Complete](https://img.shields.io/badge/Status-Day%2015%20React%20Dashboard%20UI%20Complete-brightgreen.svg)](#)
 [![Python](https://img.shields.io/badge/Backend-FastAPI%20%7C%20Python%203.12-brightgreen.svg)](#)
 [![Security](https://img.shields.io/badge/Security-Zip%20Slip%20Guard%20%7C%20Argon2id%20%7C%20Hardened%20Sandbox-blue.svg)](#)
 [![Database](https://img.shields.io/badge/Database-SQLite%20%7C%20SQLAlchemy%202.1-blue.svg)](#)
