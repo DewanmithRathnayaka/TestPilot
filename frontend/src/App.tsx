@@ -1,9 +1,14 @@
+import { AuthProvider } from './context/AuthContext';
 import { AppRouter } from './routes/AppRouter';
 
 /**
- * TestPilot Root Application Component (Day 15)
- * Delegates layout and page routing to AppRouter.
+ * TestPilot Root Application Component (Day 16)
+ * Wraps routing in JWT AuthProvider.
  */
 export default function App() {
-  return <AppRouter />;
+  return (
+    <AuthProvider>
+      <AppRouter />
+    </AuthProvider>
+  );
 }

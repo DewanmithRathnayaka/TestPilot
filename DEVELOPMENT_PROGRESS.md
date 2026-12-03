@@ -274,3 +274,10 @@ This document tracks daily milestones, completed objectives, and upcoming phases
   - Built 7 pages: `DashboardPage`, `ProjectsPage` (with live search), `ExecutionsPage` (with working All/Passed/Failed/Timed out filters), `ExecutionDetailsPage` (with expandable tracebacks), `ReportsPage` (PDF download placeholder), `SettingsPage`, and `NotFoundPage`.
   - Verified `npx tsc --noEmit` (0 errors) and `npm run build` (`vite build` succeeded in 2.44s).
   - Verified backend QA suite (`test_qa_verification.py`: 15/15 passed) remains unaffected.
+
+- [x] **Day 16: React and FastAPI Integration**
+  - Added `GET /api/dashboard/summary` and `GET /api/executions` (`backend/app/api/dashboard.py`) for user-scoped dashboard statistics and cross-project paginated history.
+  - Installed `axios` and created centralized API layer (`frontend/src/api/client.ts`, `authApi.ts`, `projectApi.ts`, `executionApi.ts`, `reportApi.ts`) with JWT interceptors and unified HTTP error handling.
+  - Implemented `AuthContext`, `ProtectedRoute`, `LoginPage`, and `RegisterPage`.
+  - Connected `DashboardPage`, `ProjectsPage` (create, ZIP upload with progress, AST analysis, run tests, delete), `ExecutionsPage`, `ExecutionDetailsPage`, `ReportsPage` (real records, PDF download marked unavailable), and `SettingsPage` to live FastAPI endpoints; removed Day 15 mock data files.
+  - Created `backend/test_api_integration.py` (14 real API integration tests) and verified all **12 backend suites (212 tests)** and `tsc --noEmit` + `vite build` pass cleanly.

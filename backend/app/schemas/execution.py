@@ -115,3 +115,48 @@ class TestExecutionHistoryResponse(BaseModel):
     skip: int
     limit: int
     statistics: ProjectExecutionStatistics = Field(default_factory=ProjectExecutionStatistics)
+
+
+class RecentActivityItem(BaseModel):
+    """Recent execution activity item for the user dashboard."""
+    execution_id: int
+    project_id: int
+    project_name: str
+    status: str
+    total_tests: int
+    passed: int
+    failed: int
+    skipped: int
+    duration_seconds: float
+    created_at: datetime
+
+
+class DashboardSummaryResponse(BaseModel):
+    """Real SQLite-backed dashboard statistics for the authenticated user."""
+    total_projects: int
+    total_executions: int
+    successful_executions: int
+    executions_with_failed_tests: int
+    recent_activity: List[RecentActivityItem] = Field(default_factory=list)
+
+
+class UserExecutionListItem(BaseModel):
+    """Execution history item across all projects owned by the user."""
+    execution_id: int
+    project_id: int
+    project_name: str
+    status: str
+    summary: TestSummary
+    duration_seconds: float
+    exit_code: Optional[int] = None
+    error_message: Optional[str] = None
+    created_at: datetime
+
+
+class UserExecutionHistoryResponse(BaseModel):
+    """Paginated cross-project execution history for the authenticated user."""
+    items: List[UserExecutionListItem] = Field(default_factory=list)
+    total: int
+    page: int
+    page_size: int
+    total_pages: int

@@ -54,21 +54,23 @@ frontend/src/
 
 ---
 
-## 4. Mock Data vs. Day 16 Backend Integration
-- **Currently using Mock Data (Day 15):** `DashboardPage`, `ProjectsPage`, `ExecutionsPage`, `ExecutionDetailsPage`, `ReportsPage`, and `SettingsPage` read from `src/data/mock*.ts`.
-- **Day 16 Backend Integration Plan:** Connect JWT authentication (`/api/auth/*`), real project listing/upload/analysis (`/api/projects/*`), and live execution history (`/api/projects/{id}/executions*`) using `src/config.ts`.
+## 4. API Client & Backend Integration (Day 16)
+- **Centralized Axios Client (`src/api/client.ts`):** Uses `VITE_API_BASE_URL`, 30s timeout, automatic Bearer JWT attachment, `401` auto-logout, and `extractApiErrorMessage()`.
+- **Domain API Modules (`src/api/`):** `authApi.ts`, `projectApi.ts`, `executionApi.ts`, and `reportApi.ts`.
+- **Authentication (`src/context/AuthContext.tsx` & `ProtectedRoute.tsx`):** Protects all dashboard routes and redirects unauthenticated users to `/login`.
+- **Mock Data Removed:** Day 15 mock data files (`src/data/mock*.ts`) were removed; all pages now consume live FastAPI + SQLite responses.
+- **PDF Reports:** `ReportsPage` displays real execution records from SQLite; binary PDF download remains disabled (`PDF Unavailable`) until backend PDF generation is implemented in Week 3.
 
 ---
 
-## 5. How to Run the Frontend
+## 5. How to Run Both Applications
+Backend (Terminal 1):
 ```bash
-cd frontend
-npm install
-npm run dev
+cd backend
+.venv\Scripts\uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
-Production build & type check:
+Frontend (Terminal 2):
 ```bash
 cd frontend
-npx tsc --noEmit
-npm run build
+npm run dev
 ```

@@ -15,6 +15,7 @@ from app.api.routes import router as general_router
 from app.api.projects import router as projects_router
 from app.api.auth import router as auth_router
 from app.api.docker_routes import router as docker_router
+from app.api.dashboard import router as dashboard_router
 
 # 1. Auto-create missing database tables
 Base.metadata.create_all(bind=engine)
@@ -69,6 +70,7 @@ app.include_router(general_router, prefix=settings.API_PREFIX)
 app.include_router(auth_router, prefix=settings.API_PREFIX)
 app.include_router(projects_router, prefix=settings.API_PREFIX)
 app.include_router(docker_router, prefix=settings.API_PREFIX)
+app.include_router(dashboard_router, prefix=settings.API_PREFIX)
 
 
 @app.get("/", tags=["Root"])
