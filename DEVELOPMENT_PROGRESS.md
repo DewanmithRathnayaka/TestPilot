@@ -254,6 +254,13 @@ This document tracks daily milestones, completed objectives, and upcoming phases
   - Full automated regression test pipeline passing across Days 3–13:
     - **183 / 183 automated tests passing with 100% success rate** across 10 test suites.
 
+- [x] **Day 14: Testing Engine Verification & Reliability Testing**
+  - Created 12 controlled, harmless sample project fixtures under `backend/test_fixtures/`.
+  - Hardened `backend/app/services/execution_service.py` container cleanup `finally` block with safe logging and retry on `remove_container` failure.
+  - Created `backend/test_qa_verification.py` (15 QA & reliability tests) and `docs/QA_TEST_MATRIX.md` (20-row QA matrix).
+  - Executed full 11-suite regression pipeline: **198 / 198 automated tests passed** (0 failed; 3 live Docker kernel cgroup/network tests marked **BLOCKED** because Docker Engine is not installed on the Windows host).
+  - Verified frontend production build (`tsc && vite build` passed in 702ms).
+
 ---
 
 ### 📍 Week 3: Frontend Dashboard, PDF Reporting & Final Evaluation

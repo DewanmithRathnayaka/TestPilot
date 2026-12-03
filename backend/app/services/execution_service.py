@@ -252,9 +252,19 @@ class ExecutionService:
             logger.error(f"Execution failed for Project #{project_id}: {type(e).__name__}: {str(e)}")
             execution_err = f"Execution failed: {str(e)}"
         finally:
-            # 9. Guaranteed cleanup: destroy container
+            # 9. Guaranteed cleanup: destroy container (with safe retry on failure)
             if container is not None:
-                self.docker_mgr.remove_container(container, force=True)
+                try:
+                    removed = self.docker_mgr.remove_container(container, force=True)
+                    if removed is False:
+                        logger.warning(f"Initial container removal returned False for Project #{project_id}; retrying once.")
+                        self.docker_mgr.remove_container(container, force=True)
+                except Exception as cleanup_exc:
+                    logger.error(f"Container cleanup error for Project #{project_id}: {cleanup_exc}; retrying once.")
+                    try:
+                        self.docker_mgr.remove_container(container, force=True)
+                    except Exception as retry_exc:
+                        logger.error(f"Container cleanup retry failed for Project #{project_id}: {retry_exc}")
 
             # 10. Clean up temporary host workspace
             if temp_workspace_dir is not None and temp_workspace_dir.exists():
