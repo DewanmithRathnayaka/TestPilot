@@ -160,3 +160,50 @@ class UserExecutionHistoryResponse(BaseModel):
     page: int
     page_size: int
     total_pages: int
+
+
+class AnalyticsSummary(BaseModel):
+    """KPI summary metrics for the selected date range (or lifetime)."""
+    total_projects: int = 0
+    total_executions: int = 0
+    successful_executions: int = 0
+    executions_with_failed_tests: int = 0
+    passed_tests: int = 0
+    failed_tests: int = 0
+    skipped_tests: int = 0
+    error_tests: int = 0
+    success_rate: float = 0.0
+
+
+class ExecutionTrendPoint(BaseModel):
+    """Single chronological day bucket for the execution trend line chart."""
+    date: str
+    executions: int = 0
+    passed_executions: int = 0
+    failed_executions: int = 0
+
+
+class TestDistributionItem(BaseModel):
+    """Aggregated outcome count from TestCaseResultRecord rows."""
+    outcome: str
+    count: int = 0
+
+
+class ProjectActivityItem(BaseModel):
+    """Per-project aggregated activity for the authenticated user."""
+    project_id: int
+    project_name: str
+    execution_count: int = 0
+    latest_execution_date: Optional[datetime] = None
+    passed_tests: int = 0
+    failed_tests: int = 0
+    latest_status: Optional[str] = None
+
+
+class DashboardAnalyticsResponse(BaseModel):
+    """Complete analytics payload for the Day 17 Dashboard."""
+    date_range: str
+    summary: AnalyticsSummary
+    execution_trends: List[ExecutionTrendPoint] = Field(default_factory=list)
+    test_distribution: List[TestDistributionItem] = Field(default_factory=list)
+    project_activity: List[ProjectActivityItem] = Field(default_factory=list)

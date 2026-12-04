@@ -12,6 +12,7 @@ import math
 from typing import List, Optional
 from pathlib import Path
 from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile, File, status
+from fastapi.responses import Response
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
@@ -39,6 +40,7 @@ from app.services.result_parser import (
     MAX_TRACEBACK_CHARS,
     _truncate,
 )
+from app.services.report_service import generate_execution_pdf
 
 router = APIRouter(prefix="/projects", tags=["Projects"])
 
@@ -634,4 +636,58 @@ def get_project_execution_detail(
         execution_timestamp=db_exec.created_at,
         executed_at=db_exec.created_at.isoformat(),
         error_message=db_exec.error_message,
+    )
+
+
+@router.get(
+    "/{project_id}/executions/{execution_id}/report",
+    status_code=status.HTTP_200_OK,
+    summary="Generate and download a PDF testing report for a specific execution",
+    responses={
+        200: {"content": {"application/pdf": {}}, "description": "Generated PDF report"},
+        401: {"description": "Unauthenticated"},
+        403: {"description": "Forbidden (not project owner)"},
+        404: {"description": "Project or execution not found"},
+    },
+)
+def download_execution_pdf_report(
+    project_id: int,
+    execution_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> Response:
+    """
+    Generates an in-memory PDF report from persisted SQLite execution records.
+    Enforces JWT authentication and project ownership.
+    """
+    project = _get_owned_project(project_id, current_user, db)
+
+    db_exec = (
+        db.query(TestExecution)
+        .filter(
+            TestExecution.id == execution_id,
+            TestExecution.project_id == project_id,
+            TestExecution.user_id == current_user.id,
+        )
+        .first()
+    )
+    if not db_exec:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Execution #{execution_id} not found for Project #{project_id}.",
+        )
+
+    try:
+        pdf_bytes = generate_execution_pdf(db_exec, project, db_exec.test_cases)
+    except Exception:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to generate PDF report for this execution.",
+        )
+
+    filename = f"testpilot-report-{execution_id}.pdf"
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )

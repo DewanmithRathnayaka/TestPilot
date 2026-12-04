@@ -1,5 +1,7 @@
 import { apiClient } from './client';
 import {
+  AnalyticsRange,
+  DashboardAnalyticsResponse,
   DashboardSummaryResponse,
   TestExecutionResponse,
   UserExecutionHistoryResponse,
@@ -8,6 +10,15 @@ import {
 export const executionApi = {
   async getDashboardSummary(): Promise<DashboardSummaryResponse> {
     const res = await apiClient.get<DashboardSummaryResponse>('/api/dashboard/summary');
+    return res.data;
+  },
+
+  async getDashboardAnalytics(
+    range: AnalyticsRange = '7d'
+  ): Promise<DashboardAnalyticsResponse> {
+    const res = await apiClient.get<DashboardAnalyticsResponse>('/api/dashboard/analytics', {
+      params: { range },
+    });
     return res.data;
   },
 

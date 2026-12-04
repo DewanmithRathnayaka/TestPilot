@@ -281,3 +281,18 @@ This document tracks daily milestones, completed objectives, and upcoming phases
   - Implemented `AuthContext`, `ProtectedRoute`, `LoginPage`, and `RegisterPage`.
   - Connected `DashboardPage`, `ProjectsPage` (create, ZIP upload with progress, AST analysis, run tests, delete), `ExecutionsPage`, `ExecutionDetailsPage`, `ReportsPage` (real records, PDF download marked unavailable), and `SettingsPage` to live FastAPI endpoints; removed Day 15 mock data files.
   - Created `backend/test_api_integration.py` (14 real API integration tests) and verified all **12 backend suites (212 tests)** and `tsc --noEmit` + `vite build` pass cleanly.
+
+- [x] **Day 17: Dashboard Analytics & Data Visualization**
+  - Added `GET /api/dashboard/analytics?range=7d|30d|all` (`backend/app/api/dashboard.py`, `backend/app/schemas/execution.py`) using SQLAlchemy `GROUP BY` / `SUM` / `COUNT` aggregations scoped strictly to `current_user.id` (no N+1 queries).
+  - Installed `recharts` in `frontend/` and built modular components under `frontend/src/components/dashboard/`: `AnalyticsDateFilter`, `AnalyticsSummary` (5 KPI cards with `Test Success Rate = passed / (passed + failed) * 100`), `ExecutionTrendChart` (LineChart), `TestDistributionChart` (Donut PieChart), `ProjectActivityTable`, and `AnalyticsEmptyState`.
+  - Upgraded `DashboardPage.tsx` with live date-range filtering, loading/error/empty states, and recent activity.
+  - Created `backend/test_dashboard_analytics.py` (10 tests covering KPIs, success rate, empty DB, 7d/30d/all date filtering, chronological trends, `TestCaseResultRecord` distribution, project activity, and multi-tenant isolation).
+  - Created `docs/DASHBOARD_ANALYTICS.md`.
+
+- [x] **Day 18: PDF Report Generation & Downloading**
+  - Added `reportlab>=4.1.0,<5.0.0` to `backend/requirements.txt` and installed `reportlab==4.5.1` in `.venv`.
+  - Implemented in-memory PDF generator `backend/app/services/report_service.py` (`generate_execution_pdf`) with header, project/execution metadata, summary table + Day 17 success rate, ReportLab bar chart, repeating-header test results table, failure/traceback details, and page-numbered footer.
+  - Added `GET /api/projects/{project_id}/executions/{execution_id}/report` in `backend/app/api/projects.py` returning `application/pdf` with `Content-Disposition: attachment; filename="testpilot-report-{execution_id}.pdf"`.
+  - Connected binary PDF downloads (`responseType: 'blob'`) in `frontend/src/api/reportApi.ts`, `ReportsPage.tsx`, and `ExecutionDetailsPage.tsx` with proper `URL.revokeObjectURL` cleanup.
+  - Created `backend/test_pdf_reports.py` (12 tests verifying `%PDF-1.` structure, ASCII85+FlateDecode stream text, multi-page pagination, XML escaping, 401/403/404, and zero path leaks) and `docs/PDF_REPORTS.md`.
+  - Full 14-suite backend regression pipeline passing (**234 / 234 tests**).

@@ -150,3 +150,47 @@ export interface UserExecutionHistoryResponse {
   page_size: number;
   total_pages: number;
 }
+
+export type AnalyticsRange = '7d' | '30d' | 'all';
+
+export interface AnalyticsSummary {
+  total_projects: number;
+  total_executions: number;
+  successful_executions: number;
+  executions_with_failed_tests: number;
+  passed_tests: number;
+  failed_tests: number;
+  skipped_tests: number;
+  error_tests: number;
+  success_rate: number;
+}
+
+export interface ExecutionTrendPoint {
+  date: string;
+  executions: number;
+  passed_executions: number;
+  failed_executions: number;
+}
+
+export interface TestDistributionItem {
+  outcome: 'passed' | 'failed' | 'skipped' | 'error' | string;
+  count: number;
+}
+
+export interface ProjectActivityItem {
+  project_id: number;
+  project_name: string;
+  execution_count: number;
+  latest_execution_date: string | null;
+  passed_tests: number;
+  failed_tests: number;
+  latest_status: string | null;
+}
+
+export interface DashboardAnalyticsResponse {
+  date_range: AnalyticsRange;
+  summary: AnalyticsSummary;
+  execution_trends: ExecutionTrendPoint[];
+  test_distribution: TestDistributionItem[];
+  project_activity: ProjectActivityItem[];
+}

@@ -8,6 +8,7 @@ import {
   Clock,
   FlaskConical,
   AlertTriangle,
+  Download,
 } from 'lucide-react';
 import { PageHeader } from '../components/common/PageHeader';
 import { StatCard } from '../components/common/StatCard';
@@ -16,6 +17,7 @@ import { Button } from '../components/common/Button';
 import { EmptyState } from '../components/common/EmptyState';
 import { LoadingState } from '../components/common/LoadingState';
 import { executionApi } from '../api/executionApi';
+import { reportApi } from '../api/reportApi';
 import { extractApiErrorMessage } from '../api/client';
 import { TestExecutionResponse } from '../types';
 
@@ -30,6 +32,9 @@ export const ExecutionDetailsPage: React.FC = () => {
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
+  const [downloadingPdf, setDownloadingPdf] = useState<boolean>(false);
+  const [pdfNotice, setPdfNotice] = useState<string | null>(null);
+  const [pdfError, setPdfError] = useState<string | null>(null);
 
   useEffect(() => {
     const loadDetail = async () => {
@@ -53,6 +58,24 @@ export const ExecutionDetailsPage: React.FC = () => {
 
   const toggleExpand = (nodeid: string) => {
     setExpandedIds((prev) => ({ ...prev, [nodeid]: !prev[nodeid] }));
+  };
+
+  const handleDownloadPdf = async () => {
+    if (!projectId || !executionId) return;
+    setDownloadingPdf(true);
+    setPdfNotice(null);
+    setPdfError(null);
+    try {
+      const filename = await reportApi.downloadExecutionReport(
+        Number(projectId),
+        Number(executionId)
+      );
+      setPdfNotice(`Downloaded ${filename} successfully.`);
+    } catch (err) {
+      setPdfError(err instanceof Error ? err.message : extractApiErrorMessage(err));
+    } finally {
+      setDownloadingPdf(false);
+    }
   };
 
   return (
@@ -81,8 +104,35 @@ export const ExecutionDetailsPage: React.FC = () => {
           <PageHeader
             title={`Execution #${execution.execution_id ?? executionId} — ${execution.project_name}`}
             description={`Executed on ${new Date(execution.executed_at || execution.execution_timestamp).toLocaleString()} • Exit Code: ${execution.exit_code ?? 'N/A'}`}
-            actions={<StatusBadge status={execution.status} />}
+            actions={
+              <div className="flex items-center gap-2">
+                <StatusBadge status={execution.status} />
+                <Button
+                  variant="primary"
+                  size="sm"
+                  disabled={downloadingPdf}
+                  onClick={handleDownloadPdf}
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  {downloadingPdf ? 'Generating PDF...' : 'Download PDF Report'}
+                </Button>
+              </div>
+            }
           />
+
+          {pdfNotice && (
+            <div className="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+              <span>{pdfNotice}</span>
+            </div>
+          )}
+
+          {pdfError && (
+            <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-center gap-2">
+              <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
+              <span>{pdfError}</span>
+            </div>
+          )}
 
           {execution.error_message && (
             <div
