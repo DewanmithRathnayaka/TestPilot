@@ -38,14 +38,17 @@ export const ExecutionDetailsPage: React.FC = () => {
 
   useEffect(() => {
     const loadDetail = async () => {
-      if (!projectId || !executionId) return;
+      const pid = Number(projectId);
+      const eid = Number(executionId);
+      if (!Number.isInteger(pid) || pid <= 0 || !Number.isInteger(eid) || eid <= 0) {
+        setError('Invalid project or execution ID.');
+        setLoading(false);
+        return;
+      }
       setLoading(true);
       setError(null);
       try {
-        const res = await executionApi.getExecutionDetail(
-          Number(projectId),
-          Number(executionId)
-        );
+        const res = await executionApi.getExecutionDetail(pid, eid);
         setExecution(res);
       } catch (err) {
         setError(extractApiErrorMessage(err));

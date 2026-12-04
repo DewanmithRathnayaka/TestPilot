@@ -189,8 +189,9 @@ def inspect_and_extract_zip(raw_bytes: bytes, target_dir: Path) -> None:
             )
         seen_destinations.add(dest_path)
 
-    # 4. Safe Extraction
+    # 4. Safe Extraction (enforces actual decompressed byte limits, not just ZIP header metadata)
     target_dir.mkdir(parents=True, exist_ok=True)
+    actual_total_bytes = 0
     try:
         for entry in entries:
             # Skip directories; we create parent dirs as needed when writing files
@@ -198,8 +199,23 @@ def inspect_and_extract_zip(raw_bytes: bytes, target_dir: Path) -> None:
                 continue
             dest_path = (target_dir / entry.filename).resolve()
             dest_path.parent.mkdir(parents=True, exist_ok=True)
+            entry_bytes = 0
             with zf.open(entry) as source, open(dest_path, "wb") as target:
-                shutil.copyfileobj(source, target)
+                while True:
+                    chunk = source.read(64 * 1024)
+                    if not chunk:
+                        break
+                    entry_bytes += len(chunk)
+                    actual_total_bytes += len(chunk)
+                    if entry_bytes > MAX_INDIVIDUAL_FILE_SIZE:
+                        raise ValueError(
+                            f"File '{entry.filename}' exceeds individual decompressed size limit of 10 MB."
+                        )
+                    if actual_total_bytes > MAX_UNCOMPRESSED_SIZE:
+                        raise ValueError(
+                            "Archive decompressed size exceeds maximum allowed 50 MB limit."
+                        )
+                    target.write(chunk)
     except Exception as e:
         # Prune temporary files on extraction failure
         shutil.rmtree(target_dir, ignore_errors=True)

@@ -54,7 +54,11 @@ export const ProjectDetailsPage: React.FC = () => {
 
   const loadData = useCallback(
     async (targetPage: number) => {
-      if (!idNum) return;
+      if (!Number.isInteger(idNum) || idNum <= 0) {
+        setError('Invalid project ID.');
+        setLoading(false);
+        return;
+      }
       setLoading(true);
       setError(null);
       try {

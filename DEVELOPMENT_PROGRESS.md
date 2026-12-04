@@ -9,8 +9,8 @@ This document tracks daily milestones, completed objectives, and upcoming phases
 | Week | Focus Area | Status |
 |---|---|---|
 | **Week 1 (Days 1–7)** | Foundations, Architecture, Auth, Database & Upload Pipeline | 🟢 Completed (Days 1–7 Complete) |
-| **Week 2 (Days 8–14)** | Docker Sandboxing, Pytest Engine & Result Processing | 🟡 In Progress (Day 8 Complete) |
-| **Week 3 (Days 15–21)** | Frontend Dashboard, PDF Reporting & Final Hardening | ⚪ Pending |
+| **Week 2 (Days 8–14)** | Docker Sandboxing, Pytest Engine & Result Processing | 🟢 Completed (Days 8–14 Complete) |
+| **Week 3 (Days 15–21)** | Frontend Dashboard, PDF Reporting & Final Hardening | 🟡 In Progress (Day 20 Complete) |
 
 ---
 
@@ -303,3 +303,9 @@ This document tracks daily milestones, completed objectives, and upcoming phases
   - Built `ProjectDetailsPage.tsx` (`/projects/:projectId`), `EditProjectModal.tsx`, and `ConfirmDialog.tsx`; upgraded `ProjectsPage.tsx` and `ExecutionsPage.tsx` with 300ms debounced search, filters, sorting, and reset controls; removed non-functional theme buttons from `SettingsPage.tsx`.
   - Created `backend/test_project_management.py` (12 tests) and `docs/PROJECT_MANAGEMENT.md`.
   - Full 15-suite backend regression pipeline passing (**246 / 246 tests**) and `tsc --noEmit` + `vite build` passing cleanly.
+
+- [x] **Day 20: Comprehensive Testing, Bug Fixing & Security Verification**
+  - Conducted full-stack audit across backend APIs, upload/AST/Docker/execution/PDF services, SQLite DB, and React frontend.
+  - Fixed 4 code bugs (`BUG-01` disk cleanup on project delete, `BUG-02` bounded decompressed byte counting during ZIP extraction, `BUG-03` SQLite `PRAGMA foreign_keys=ON`, `BUG-04` invalid route ID handling in `ProjectDetailsPage` and `ExecutionDetailsPage`) and aligned documentation.
+  - Created `backend/test_day20_qa.py` (8 E2E, security, DB cascade, and local performance tests) and `docs/FINAL_QA_REPORT.md`.
+  - Full 16-suite backend regression pipeline passing (**254 / 254 tests**; 3 live Docker kernel tests remain **BLOCKED** due to no Docker Engine on host) and `tsc --noEmit` + `vite build` passing cleanly.

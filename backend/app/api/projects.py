@@ -9,6 +9,7 @@ Implements CRUD endpoints and secure ZIP upload handling for software projects:
 - DELETE /api/projects/{id}        (Delete project record)
 """
 import math
+import shutil
 from typing import List, Literal, Optional
 from pathlib import Path
 from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile, File, status
@@ -32,7 +33,7 @@ from app.schemas.execution import (
     TestSummary,
 )
 from app.api.deps import get_current_user
-from app.services.upload_service import process_project_upload
+from app.services.upload_service import BASE_UPLOAD_DIR, process_project_upload
 from app.services.project_analyzer import analyze_extracted_project
 from app.services.execution_service import execution_service
 from app.services.result_parser import (
@@ -333,8 +334,19 @@ def delete_project(
             detail="Forbidden: You do not have permission to delete this project."
         )
 
+    storage_path_str = project.storage_path
     db.delete(project)
     db.commit()
+
+    # Clean up extracted project files on disk safely (never delete outside BASE_UPLOAD_DIR)
+    if storage_path_str:
+        try:
+            target = Path(storage_path_str).resolve()
+            if target.exists() and target.is_dir() and target.is_relative_to(BASE_UPLOAD_DIR):
+                shutil.rmtree(target, ignore_errors=True)
+        except Exception:
+            pass
+
     return {
         "success": True,
         "message": f"Project '{project.name}' (ID #{project_id}) was successfully deleted.",
