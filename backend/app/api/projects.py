@@ -9,11 +9,11 @@ Implements CRUD endpoints and secure ZIP upload handling for software projects:
 - DELETE /api/projects/{id}        (Delete project record)
 """
 import math
-from typing import List, Optional
+from typing import List, Literal, Optional
 from pathlib import Path
 from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile, File, status
 from fastapi.responses import Response
-from sqlalchemy import func
+from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
 from app.db.session import get_db
@@ -123,27 +123,93 @@ def create_project(
     return new_project
 
 
+def _enrich_projects_with_stats(
+    projects: List[Project],
+    user_id: int,
+    db: Session,
+) -> List[ProjectResponse]:
+    """Attaches total_executions and latest_execution_status in 2 SQL queries (no N+1)."""
+    if not projects:
+        return []
+    proj_ids = [p.id for p in projects]
+
+    count_rows = (
+        db.query(TestExecution.project_id, func.count(TestExecution.id))
+        .filter(TestExecution.user_id == user_id, TestExecution.project_id.in_(proj_ids))
+        .group_by(TestExecution.project_id)
+        .all()
+    )
+    count_map = {pid: int(cnt or 0) for pid, cnt in count_rows}
+
+    latest_subq = (
+        db.query(TestExecution.project_id, func.max(TestExecution.id).label("max_id"))
+        .filter(TestExecution.user_id == user_id, TestExecution.project_id.in_(proj_ids))
+        .group_by(TestExecution.project_id)
+        .subquery()
+    )
+    latest_rows = (
+        db.query(TestExecution.project_id, TestExecution.status)
+        .join(latest_subq, TestExecution.id == latest_subq.c.max_id)
+        .all()
+    )
+    status_map = {pid: st for pid, st in latest_rows}
+
+    enriched: List[ProjectResponse] = []
+    for p in projects:
+        item = ProjectResponse.model_validate(p)
+        item.total_executions = count_map.get(p.id, 0)
+        item.latest_execution_status = status_map.get(p.id)
+        enriched.append(item)
+    return enriched
+
+
 @router.get(
     "",
     response_model=List[ProjectResponse],
     status_code=status.HTTP_200_OK,
-    summary="Get all projects owned by the current user"
+    summary="Get all projects owned by the current user (with search, filter, sort)"
 )
 def get_all_projects(
+    search: Optional[str] = Query(None, max_length=100, description="Search by name, description, or language"),
+    language: Optional[str] = Query(None, max_length=50, description="Filter by programming language"),
+    status_filter: Optional[str] = Query(None, alias="status", max_length=50, description="Filter by project status"),
+    sort: Literal["newest", "oldest", "name_asc", "name_desc"] = Query("newest", description="Sort order"),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ) -> List[ProjectResponse]:
     """
-    Retrieves all projects owned by the currently authenticated user.
-    Users cannot view projects belonging to other users.
+    Retrieves projects owned by the currently authenticated user,
+    supporting optional search, language/status filters, and sorting.
     """
-    projects = (
-        db.query(Project)
-        .filter(Project.user_id == current_user.id)
-        .order_by(Project.created_at.desc())
-        .all()
-    )
-    return projects
+    query = db.query(Project).filter(Project.user_id == current_user.id)
+
+    if search and search.strip():
+        term = f"%{search.strip()}%"
+        query = query.filter(
+            or_(
+                Project.name.ilike(term),
+                Project.description.ilike(term),
+                Project.language.ilike(term),
+            )
+        )
+
+    if language and language.strip() and language.strip().lower() != "all":
+        query = query.filter(Project.language.ilike(language.strip()))
+
+    if status_filter and status_filter.strip() and status_filter.strip().lower() != "all":
+        query = query.filter(Project.status.ilike(status_filter.strip()))
+
+    if sort == "oldest":
+        query = query.order_by(Project.created_at.asc(), Project.id.asc())
+    elif sort == "name_asc":
+        query = query.order_by(func.lower(Project.name).asc(), Project.id.asc())
+    elif sort == "name_desc":
+        query = query.order_by(func.lower(Project.name).desc(), Project.id.desc())
+    else:
+        query = query.order_by(Project.created_at.desc(), Project.id.desc())
+
+    projects = query.all()
+    return _enrich_projects_with_stats(projects, current_user.id, db)
 
 
 @router.get(
@@ -174,7 +240,7 @@ def get_project_by_id(
             detail="Forbidden: You do not have permission to view this project."
         )
 
-    return project
+    return _enrich_projects_with_stats([project], current_user.id, db)[0]
 
 
 @router.put(
@@ -216,7 +282,29 @@ def update_project(
 
     db.commit()
     db.refresh(project)
-    return project
+    return _enrich_projects_with_stats([project], current_user.id, db)[0]
+
+
+@router.post(
+    "/{project_id}/archive",
+    response_model=ProjectResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Archive a project while preserving its execution history (Authorized)",
+)
+def archive_project(
+    project_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> ProjectResponse:
+    """
+    Soft-archives a project by setting status='Archived' without deleting
+    its historical TestExecution and TestCaseResultRecord entries.
+    """
+    project = _get_owned_project(project_id, current_user, db)
+    project.status = "Archived"
+    db.commit()
+    db.refresh(project)
+    return _enrich_projects_with_stats([project], current_user.id, db)[0]
 
 
 @router.delete(

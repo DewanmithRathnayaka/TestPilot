@@ -4,6 +4,7 @@ import { AppLayout } from '../components/layout/AppLayout';
 import { ProtectedRoute } from '../components/auth/ProtectedRoute';
 import { DashboardPage } from '../pages/DashboardPage';
 import { ProjectsPage } from '../pages/ProjectsPage';
+import { ProjectDetailsPage } from '../pages/ProjectDetailsPage';
 import { ExecutionsPage } from '../pages/ExecutionsPage';
 import { ExecutionDetailsPage } from '../pages/ExecutionDetailsPage';
 import { ReportsPage } from '../pages/ReportsPage';
@@ -28,6 +29,7 @@ export const AppRouter: React.FC = () => {
         >
           <Route path="/" element={<DashboardPage />} />
           <Route path="/projects" element={<ProjectsPage />} />
+          <Route path="/projects/:projectId" element={<ProjectDetailsPage />} />
           <Route path="/executions" element={<ExecutionsPage />} />
           <Route
             path="/projects/:projectId/executions/:executionId"

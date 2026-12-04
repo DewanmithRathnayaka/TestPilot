@@ -1,6 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Eye, AlertTriangle, RefreshCw } from 'lucide-react';
+import { Eye, AlertTriangle, RefreshCw, Search, RotateCcw } from 'lucide-react';
 import { PageHeader } from '../components/common/PageHeader';
 import { StatusBadge } from '../components/common/StatusBadge';
 import { Button } from '../components/common/Button';
@@ -8,80 +8,164 @@ import { EmptyState } from '../components/common/EmptyState';
 import { LoadingState } from '../components/common/LoadingState';
 import { executionApi } from '../api/executionApi';
 import { extractApiErrorMessage } from '../api/client';
-import { UserExecutionHistoryResponse } from '../types';
+import { AnalyticsRange, UserExecutionHistoryResponse } from '../types';
 
-type ExecutionFilter = 'all' | 'passed' | 'failed' | 'timed_out';
+type ExecutionFilter =
+  | 'all'
+  | 'completed'
+  | 'failed_tests'
+  | 'timed_out'
+  | 'infrastructure_error';
 
 export const ExecutionsPage: React.FC = () => {
   const navigate = useNavigate();
   const [filter, setFilter] = useState<ExecutionFilter>('all');
+  const [searchInput, setSearchInput] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [dateRange, setDateRange] = useState<AnalyticsRange>('all');
+  const [sortOrder, setSortOrder] = useState<'newest' | 'oldest'>('newest');
   const [page, setPage] = useState<number>(1);
+
   const [data, setData] = useState<UserExecutionHistoryResponse | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
 
-  const loadExecutions = async (targetPage: number, targetFilter: ExecutionFilter) => {
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(searchInput.trim());
+      setPage(1);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [searchInput]);
+
+  const loadExecutions = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const res = await executionApi.listUserExecutions(targetPage, 10, targetFilter);
+      const res = await executionApi.listUserExecutions(
+        page,
+        10,
+        filter,
+        debouncedSearch,
+        dateRange,
+        sortOrder
+      );
       setData(res);
     } catch (err) {
       setError(extractApiErrorMessage(err));
     } finally {
       setLoading(false);
     }
-  };
+  }, [page, filter, debouncedSearch, dateRange, sortOrder]);
 
   useEffect(() => {
-    loadExecutions(page, filter);
-  }, [page, filter]);
+    loadExecutions();
+  }, [loadExecutions]);
 
-  const handleFilterChange = (next: ExecutionFilter) => {
-    setFilter(next);
+  const hasActiveFilters =
+    filter !== 'all' ||
+    Boolean(searchInput.trim()) ||
+    dateRange !== 'all' ||
+    sortOrder !== 'newest';
+
+  const resetFilters = () => {
+    setFilter('all');
+    setSearchInput('');
+    setDebouncedSearch('');
+    setDateRange('all');
+    setSortOrder('newest');
     setPage(1);
   };
 
   const filterButtons: { key: ExecutionFilter; label: string }[] = [
-    { key: 'all', label: 'All' },
-    { key: 'passed', label: 'Passed' },
-    { key: 'failed', label: 'Failed' },
+    { key: 'all', label: 'All Statuses' },
+    { key: 'completed', label: 'Completed (Clean)' },
+    { key: 'failed_tests', label: 'Failed Tests' },
     { key: 'timed_out', label: 'Timed out' },
+    { key: 'infrastructure_error', label: 'Infrastructure Error' },
   ];
 
   return (
     <div className="space-y-6">
       <PageHeader
         title="Test Executions"
-        description="Newest-first execution history across all your projects in SQLite."
+        description="Search, filter, and sort execution history across all your projects."
         actions={
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => loadExecutions(page, filter)}
-            disabled={loading}
-          >
+          <Button variant="outline" size="sm" onClick={loadExecutions} disabled={loading}>
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
             Refresh
           </Button>
         }
       />
 
-      {/* Filter Bar */}
-      <div className="flex flex-wrap items-center gap-2">
-        {filterButtons.map((btn) => (
-          <button
-            key={btn.key}
-            onClick={() => handleFilterChange(btn.key)}
-            className={`px-3.5 py-1.5 rounded-lg text-xs font-medium border transition-colors cursor-pointer ${
-              filter === btn.key
-                ? 'bg-indigo-600 text-white border-indigo-600'
-                : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'
-            }`}
-          >
-            {btn.label}
-          </button>
-        ))}
+      {/* Search, Date Range, Sort & Status Filters */}
+      <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-2xs space-y-3">
+        <div className="flex flex-col lg:flex-row lg:items-center gap-3">
+          <div className="relative flex-1">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
+              placeholder="Search by project name or execution ID (e.g. #42)..."
+              className="w-full pl-9 pr-4 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            />
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              value={dateRange}
+              onChange={(e) => {
+                setDateRange(e.target.value as AnalyticsRange);
+                setPage(1);
+              }}
+              aria-label="Filter executions by date range"
+              className="px-3 py-2 border border-slate-300 rounded-lg text-xs font-medium bg-white text-slate-700"
+            >
+              <option value="all">All History</option>
+              <option value="7d">Last 7 Days</option>
+              <option value="30d">Last 30 Days</option>
+            </select>
+
+            <select
+              value={sortOrder}
+              onChange={(e) => {
+                setSortOrder(e.target.value as 'newest' | 'oldest');
+                setPage(1);
+              }}
+              aria-label="Sort executions"
+              className="px-3 py-2 border border-slate-300 rounded-lg text-xs font-medium bg-white text-slate-700"
+            >
+              <option value="newest">Newest First</option>
+              <option value="oldest">Oldest First</option>
+            </select>
+
+            {hasActiveFilters && (
+              <Button variant="outline" size="sm" onClick={resetFilters}>
+                <RotateCcw className="w-3.5 h-3.5" />
+                Clear Filters
+              </Button>
+            )}
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {filterButtons.map((btn) => (
+            <button
+              key={btn.key}
+              onClick={() => {
+                setFilter(btn.key);
+                setPage(1);
+              }}
+              className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors cursor-pointer ${
+                filter === btn.key
+                  ? 'bg-indigo-600 text-white border-indigo-600'
+                  : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'
+              }`}
+            >
+              {btn.label}
+            </button>
+          ))}
+        </div>
       </div>
 
       {loading && <LoadingState message="Loading execution history..." />}
@@ -100,14 +184,14 @@ export const ExecutionsPage: React.FC = () => {
         <EmptyState
           title="No executions found"
           description={
-            filter === 'all'
-              ? 'Run tests on any uploaded project to record execution history.'
-              : 'No executions match this status filter.'
+            hasActiveFilters
+              ? 'No executions match your current search or filter settings.'
+              : 'Run tests on any uploaded project to record execution history.'
           }
           action={
-            filter !== 'all' ? (
-              <Button variant="outline" size="sm" onClick={() => handleFilterChange('all')}>
-                Show All Executions
+            hasActiveFilters ? (
+              <Button variant="outline" size="sm" onClick={resetFilters}>
+                Clear Filters
               </Button>
             ) : (
               <Button size="sm" onClick={() => navigate('/projects')}>
@@ -145,7 +229,10 @@ export const ExecutionsPage: React.FC = () => {
                       <td className="px-4 py-3 font-mono text-xs text-slate-500 whitespace-nowrap">
                         #{exec.execution_id}
                       </td>
-                      <td className="px-4 py-3 font-medium text-slate-900 whitespace-nowrap">
+                      <td
+                        onClick={() => navigate(`/projects/${exec.project_id}`)}
+                        className="px-4 py-3 font-medium text-slate-900 whitespace-nowrap hover:text-indigo-600 cursor-pointer"
+                      >
                         {exec.project_name}
                       </td>
                       <td className="px-4 py-3 text-slate-500 whitespace-nowrap">

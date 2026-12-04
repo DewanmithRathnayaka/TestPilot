@@ -53,5 +53,7 @@ class ProjectResponse(ProjectBase):
     source_file_count: int = 0
     test_file_count: int = 0
     validation_status: str = "Pending"
+    total_executions: int = 0
+    latest_execution_status: Optional[str] = None
 
     model_config = ConfigDict(from_attributes=True)

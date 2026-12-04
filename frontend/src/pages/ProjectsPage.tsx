@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Search,
@@ -12,18 +12,24 @@ import {
   CheckCircle2,
   X,
   Plus,
+  Edit3,
+  Eye,
+  RotateCcw,
 } from 'lucide-react';
 import { PageHeader } from '../components/common/PageHeader';
 import { Button } from '../components/common/Button';
 import { StatusBadge } from '../components/common/StatusBadge';
 import { EmptyState } from '../components/common/EmptyState';
 import { LoadingState } from '../components/common/LoadingState';
+import { ConfirmDialog } from '../components/common/ConfirmDialog';
+import { EditProjectModal } from '../components/projects/EditProjectModal';
 import { projectApi } from '../api/projectApi';
 import { executionApi } from '../api/executionApi';
 import { extractApiErrorMessage } from '../api/client';
 import { Project, ProjectAnalysisResponse } from '../types';
 
-const MAX_ZIP_BYTES = 10 * 1024 * 1024; // 10 MB
+const MAX_ZIP_BYTES = 10 * 1024 * 1024;
+type SortOption = 'newest' | 'oldest' | 'name_asc' | 'name_desc';
 
 export const ProjectsPage: React.FC = () => {
   const navigate = useNavigate();
@@ -31,7 +37,19 @@ export const ProjectsPage: React.FC = () => {
   const [projects, setProjects] = useState<Project[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
-  const [searchQuery, setSearchQuery] = useState('');
+
+  // Search, Filter & Sort State
+  const [searchInput, setSearchInput] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [languageFilter, setLanguageFilter] = useState('all');
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [sortOrder, setSortOrder] = useState<SortOption>('newest');
+
+  // Debounce search input (300ms) to avoid API calls on every keystroke
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedSearch(searchInput.trim()), 300);
+    return () => clearTimeout(timer);
+  }, [searchInput]);
 
   // ZIP Upload State
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
@@ -46,39 +64,51 @@ export const ProjectsPage: React.FC = () => {
   const [newDesc, setNewDesc] = useState('');
   const [creating, setCreating] = useState(false);
 
-  // Analysis & Execution State
+  // Edit / Delete / Analysis / Run State
+  const [editingProject, setEditingProject] = useState<Project | null>(null);
+  const [deletingProject, setDeletingProject] = useState<Project | null>(null);
+  const [deletingBusy, setDeletingBusy] = useState(false);
   const [analyzingId, setAnalyzingId] = useState<number | null>(null);
   const [analysisModal, setAnalysisModal] = useState<ProjectAnalysisResponse | null>(null);
   const [runningId, setRunningId] = useState<number | null>(null);
+  const [actionSuccess, setActionSuccess] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
-  const loadProjects = async () => {
+  const loadProjects = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const list = await projectApi.list();
+      const list = await projectApi.list({
+        ...(debouncedSearch ? { search: debouncedSearch } : {}),
+        ...(languageFilter !== 'all' ? { language: languageFilter } : {}),
+        ...(statusFilter !== 'all' ? { status: statusFilter } : {}),
+        sort: sortOrder,
+      });
       setProjects(list);
     } catch (err) {
       setError(extractApiErrorMessage(err));
     } finally {
       setLoading(false);
     }
-  };
+  }, [debouncedSearch, languageFilter, statusFilter, sortOrder]);
 
   useEffect(() => {
     loadProjects();
-  }, []);
+  }, [loadProjects]);
 
-  const filteredProjects = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    if (!q) return projects;
-    return projects.filter(
-      (p) =>
-        p.name.toLowerCase().includes(q) ||
-        (p.description ?? '').toLowerCase().includes(q) ||
-        p.language.toLowerCase().includes(q)
-    );
-  }, [projects, searchQuery]);
+  const hasActiveFilters =
+    Boolean(searchInput.trim()) ||
+    languageFilter !== 'all' ||
+    statusFilter !== 'all' ||
+    sortOrder !== 'newest';
+
+  const resetFilters = () => {
+    setSearchInput('');
+    setDebouncedSearch('');
+    setLanguageFilter('all');
+    setStatusFilter('all');
+    setSortOrder('newest');
+  };
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setUploadError(null);
@@ -103,7 +133,7 @@ export const ProjectsPage: React.FC = () => {
 
   const handleUploadZip = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedFile) return;
+    if (!selectedFile || uploading) return;
     setUploading(true);
     setUploadProgress(0);
     setUploadError(null);
@@ -126,17 +156,25 @@ export const ProjectsPage: React.FC = () => {
 
   const handleCreateManual = async (e: React.FormEvent) => {
     e.preventDefault();
+    const trimmed = newName.trim();
+    if (trimmed.length < 2 || trimmed.length > 100) {
+      setActionError('Project name must be between 2 and 100 characters.');
+      return;
+    }
+    if (creating) return;
     setCreating(true);
     setActionError(null);
+    setActionSuccess(null);
     try {
       await projectApi.create({
-        name: newName.trim(),
+        name: trimmed,
         description: newDesc.trim() || undefined,
         language: 'Python',
       });
       setNewName('');
       setNewDesc('');
       setShowCreateForm(false);
+      setActionSuccess(`Project "${trimmed}" created.`);
       await loadProjects();
     } catch (err) {
       setActionError(extractApiErrorMessage(err));
@@ -145,7 +183,21 @@ export const ProjectsPage: React.FC = () => {
     }
   };
 
+  const handleSaveEdit = async (
+    projectId: number,
+    payload: { name: string; description: string; language: string }
+  ) => {
+    try {
+      await projectApi.update(projectId, payload);
+      setActionSuccess(`Updated project #${projectId}.`);
+      await loadProjects();
+    } catch (err) {
+      throw new Error(extractApiErrorMessage(err));
+    }
+  };
+
   const handleAnalyze = async (projectId: number) => {
+    if (analyzingId !== null) return;
     setAnalyzingId(projectId);
     setActionError(null);
     try {
@@ -165,11 +217,10 @@ export const ProjectsPage: React.FC = () => {
     setActionError(null);
     try {
       const res = await executionApi.runTests(projectId);
-      await loadProjects();
       if (res.execution_id) {
         navigate(`/projects/${projectId}/executions/${res.execution_id}`);
       } else {
-        navigate('/executions');
+        await loadProjects();
       }
     } catch (err) {
       setActionError(extractApiErrorMessage(err));
@@ -178,16 +229,20 @@ export const ProjectsPage: React.FC = () => {
     }
   };
 
-  const handleDelete = async (project: Project) => {
-    if (!window.confirm(`Delete project "${project.name}" and its execution history?`)) {
-      return;
-    }
+  const handleConfirmDelete = async () => {
+    if (!deletingProject || deletingBusy) return;
+    setDeletingBusy(true);
     setActionError(null);
     try {
-      await projectApi.remove(project.id);
-      setProjects((prev) => prev.filter((p) => p.id !== project.id));
+      await projectApi.remove(deletingProject.id);
+      setActionSuccess(`Permanently deleted "${deletingProject.name}".`);
+      setDeletingProject(null);
+      await loadProjects();
     } catch (err) {
       setActionError(extractApiErrorMessage(err));
+      setDeletingProject(null);
+    } finally {
+      setDeletingBusy(false);
     }
   };
 
@@ -195,7 +250,7 @@ export const ProjectsPage: React.FC = () => {
     <div className="space-y-6">
       <PageHeader
         title="My Projects"
-        description="Upload Python project ZIP archives, inspect static AST structure, and run sandboxed tests."
+        description="Search, filter, edit, analyze, and run sandboxed Pytest suites on your projects."
         actions={
           <Button variant="outline" size="sm" onClick={() => setShowCreateForm((v) => !v)}>
             <Plus className="w-4 h-4" />
@@ -204,14 +259,21 @@ export const ProjectsPage: React.FC = () => {
         }
       />
 
+      {actionSuccess && (
+        <div className="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-center gap-2">
+          <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+          <span>{actionSuccess}</span>
+        </div>
+      )}
+
       {actionError && (
-        <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 text-sm flex items-start gap-2">
+        <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-start gap-2">
           <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600" />
           <span>{actionError}</span>
         </div>
       )}
 
-      {/* Optional Manual Project Creation */}
+      {/* Manual Project Creation */}
       {showCreateForm && (
         <form
           onSubmit={handleCreateManual}
@@ -223,13 +285,15 @@ export const ProjectsPage: React.FC = () => {
               type="text"
               required
               minLength={2}
+              maxLength={100}
               value={newName}
               onChange={(e) => setNewName(e.target.value)}
-              placeholder="Project Name"
+              placeholder="Project Name (2-100 chars)"
               className="px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
             />
             <input
               type="text"
+              maxLength={1000}
               value={newDesc}
               onChange={(e) => setNewDesc(e.target.value)}
               placeholder="Description (optional)"
@@ -247,16 +311,14 @@ export const ProjectsPage: React.FC = () => {
         onSubmit={handleUploadZip}
         className="bg-white rounded-xl border border-slate-200 p-5 shadow-2xs space-y-3"
       >
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-          <div>
-            <h2 className="text-sm font-semibold text-slate-900">
-              Upload Python Project (.ZIP)
-            </h2>
-            <p className="text-xs text-slate-500">
-              Archive must include <code className="text-indigo-600">src/</code> and{' '}
-              <code className="text-indigo-600">tests/</code> (max 10 MB). Validated securely on backend.
-            </p>
-          </div>
+        <div>
+          <h2 className="text-sm font-semibold text-slate-900">
+            Upload Python Project (.ZIP)
+          </h2>
+          <p className="text-xs text-slate-500">
+            Archive must include <code className="text-indigo-600">src/</code> and{' '}
+            <code className="text-indigo-600">tests/</code> (max 10 MB). Validated securely on backend.
+          </p>
         </div>
 
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
@@ -295,16 +357,62 @@ export const ProjectsPage: React.FC = () => {
         )}
       </form>
 
-      {/* Search Bar */}
-      <div className="relative max-w-md">
-        <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-        <input
-          type="text"
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-          placeholder="Search projects..."
-          className="w-full pl-9 pr-4 py-2 bg-white border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
-        />
+      {/* Search, Filter & Sort Toolbar */}
+      <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-2xs flex flex-col lg:flex-row lg:items-center gap-3">
+        <div className="relative flex-1">
+          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            value={searchInput}
+            onChange={(e) => setSearchInput(e.target.value)}
+            placeholder="Search by project name, description, or language..."
+            className="w-full pl-9 pr-4 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+          />
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <select
+            value={languageFilter}
+            onChange={(e) => setLanguageFilter(e.target.value)}
+            aria-label="Filter by language"
+            className="px-3 py-2 border border-slate-300 rounded-lg text-xs font-medium bg-white text-slate-700"
+          >
+            <option value="all">All Languages</option>
+            <option value="Python">Python</option>
+          </select>
+
+          <select
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            aria-label="Filter by status"
+            className="px-3 py-2 border border-slate-300 rounded-lg text-xs font-medium bg-white text-slate-700"
+          >
+            <option value="all">All Statuses</option>
+            <option value="Uploaded">Uploaded</option>
+            <option value="Validated">Validated</option>
+            <option value="Tested">Tested</option>
+            <option value="Archived">Archived</option>
+          </select>
+
+          <select
+            value={sortOrder}
+            onChange={(e) => setSortOrder(e.target.value as SortOption)}
+            aria-label="Sort projects"
+            className="px-3 py-2 border border-slate-300 rounded-lg text-xs font-medium bg-white text-slate-700"
+          >
+            <option value="newest">Newest First</option>
+            <option value="oldest">Oldest First</option>
+            <option value="name_asc">Name A–Z</option>
+            <option value="name_desc">Name Z–A</option>
+          </select>
+
+          {hasActiveFilters && (
+            <Button variant="outline" size="sm" onClick={resetFilters}>
+              <RotateCcw className="w-3.5 h-3.5" />
+              Reset
+            </Button>
+          )}
+        </div>
       </div>
 
       {/* Loading / Error / Empty / Grid */}
@@ -314,33 +422,45 @@ export const ProjectsPage: React.FC = () => {
           {error}
         </div>
       )}
-      {!loading && !error && filteredProjects.length === 0 && (
+      {!loading && !error && projects.length === 0 && (
         <EmptyState
-          title="No projects found"
+          title="No projects match your criteria"
           description={
-            searchQuery
-              ? 'No projects match your search query.'
+            hasActiveFilters
+              ? 'Try clearing your search or filter settings.'
               : 'Upload your first Python project ZIP archive above to get started.'
+          }
+          action={
+            hasActiveFilters ? (
+              <Button variant="outline" size="sm" onClick={resetFilters}>
+                Reset Filters
+              </Button>
+            ) : undefined
           }
         />
       )}
 
-      {!loading && !error && filteredProjects.length > 0 && (
+      {!loading && !error && projects.length > 0 && (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-          {filteredProjects.map((project) => (
+          {projects.map((project) => (
             <article
               key={project.id}
-              className="bg-white rounded-xl border border-slate-200 p-5 shadow-2xs flex flex-col justify-between gap-4"
+              className="bg-white rounded-xl border border-slate-200 p-5 shadow-2xs flex flex-col justify-between gap-4 hover:border-slate-300 transition-colors"
             >
               <div className="space-y-2.5">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <span className="text-xs font-mono text-slate-400">#{project.id}</span>
-                    <h2 className="text-base font-semibold text-slate-900 truncate">
+                    <h2
+                      onClick={() => navigate(`/projects/${project.id}`)}
+                      className="text-base font-semibold text-slate-900 truncate hover:text-indigo-600 cursor-pointer"
+                    >
                       {project.name}
                     </h2>
                   </div>
-                  <StatusBadge status={project.validation_status} />
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <StatusBadge status={project.status} />
+                  </div>
                 </div>
 
                 <p className="text-sm text-slate-600 line-clamp-2">
@@ -353,7 +473,10 @@ export const ProjectsPage: React.FC = () => {
                     {project.language}
                   </span>
                   <span>
-                    📄 {project.source_file_count} src • 🧪 {project.test_file_count} tests
+                    🧪 {project.total_executions ?? 0} runs
+                    {project.latest_execution_status
+                      ? ` (${project.latest_execution_status})`
+                      : ''}
                   </span>
                   <span className="inline-flex items-center gap-1">
                     <Calendar className="w-3.5 h-3.5 text-slate-400" />
@@ -363,7 +486,15 @@ export const ProjectsPage: React.FC = () => {
               </div>
 
               <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => navigate(`/projects/${project.id}`)}
+                  >
+                    <Eye className="w-3.5 h-3.5" />
+                    Details
+                  </Button>
                   <Button
                     variant="outline"
                     size="sm"
@@ -371,7 +502,7 @@ export const ProjectsPage: React.FC = () => {
                     onClick={() => handleAnalyze(project.id)}
                   >
                     <FlaskConical className="w-3.5 h-3.5" />
-                    {analyzingId === project.id ? 'Analyzing...' : 'Analyze'}
+                    {analyzingId === project.id ? '...' : 'Analyze'}
                   </Button>
                   <Button
                     variant="primary"
@@ -380,24 +511,34 @@ export const ProjectsPage: React.FC = () => {
                     onClick={() => handleRunTests(project.id)}
                   >
                     <Play className="w-3.5 h-3.5" />
-                    {runningId === project.id ? 'Running...' : 'Run Tests'}
+                    {runningId === project.id ? '...' : 'Run'}
                   </Button>
                 </div>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => handleDelete(project)}
-                  aria-label={`Delete ${project.name}`}
-                >
-                  <Trash2 className="w-3.5 h-3.5 text-rose-600" />
-                </Button>
+                <div className="flex items-center gap-1.5">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setEditingProject(project)}
+                    aria-label={`Edit ${project.name}`}
+                  >
+                    <Edit3 className="w-3.5 h-3.5 text-slate-600" />
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setDeletingProject(project)}
+                    aria-label={`Delete ${project.name}`}
+                  >
+                    <Trash2 className="w-3.5 h-3.5 text-rose-600" />
+                  </Button>
+                </div>
               </div>
             </article>
           ))}
         </div>
       )}
 
-      {/* AST Analysis Result Modal */}
+      {/* AST Analysis Modal */}
       {analysisModal && (
         <div
           className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4"
@@ -463,20 +604,27 @@ export const ProjectsPage: React.FC = () => {
                 ))}
               </div>
             )}
-
-            {analysisModal.warnings.length > 0 && (
-              <div className="p-3 rounded-lg bg-amber-50 border border-amber-200 space-y-1">
-                <p className="text-xs font-semibold text-amber-800">Warnings:</p>
-                {analysisModal.warnings.map((w, i) => (
-                  <p key={i} className="text-xs text-amber-800">
-                    • {w}
-                  </p>
-                ))}
-              </div>
-            )}
           </div>
         </div>
       )}
+
+      <EditProjectModal
+        project={editingProject}
+        onClose={() => setEditingProject(null)}
+        onSave={handleSaveEdit}
+      />
+
+      <ConfirmDialog
+        isOpen={Boolean(deletingProject)}
+        title="Permanently Delete Project?"
+        message={`Deleting "${deletingProject?.name}" will permanently delete the project and all ${
+          deletingProject?.total_executions ?? 0
+        } associated execution history records. Open Project Details to Archive instead if you want to preserve history.`}
+        confirmLabel="Delete Permanently"
+        loading={deletingBusy}
+        onConfirm={handleConfirmDelete}
+        onCancel={() => setDeletingProject(null)}
+      />
     </div>
   );
 };

@@ -36,6 +36,8 @@ export interface Project {
   source_file_count: number;
   test_file_count: number;
   validation_status: string;
+  total_executions?: number;
+  latest_execution_status?: string | null;
 }
 
 export interface SyntaxErrorDetail {
@@ -145,6 +147,26 @@ export interface UserExecutionListItem {
 
 export interface UserExecutionHistoryResponse {
   items: UserExecutionListItem[];
+  total: number;
+  page: number;
+  page_size: number;
+  total_pages: number;
+}
+
+export interface ProjectExecutionHistoryItem {
+  execution_id: number;
+  project_id: number;
+  status: ExecutionStatus;
+  summary: TestSummary;
+  duration_seconds: number;
+  exit_code: number | null;
+  error_message?: string | null;
+  created_at: string;
+}
+
+export interface ProjectExecutionHistoryResponse {
+  project_id: number;
+  items: ProjectExecutionHistoryItem[];
   total: number;
   page: number;
   page_size: number;

@@ -296,3 +296,10 @@ This document tracks daily milestones, completed objectives, and upcoming phases
   - Connected binary PDF downloads (`responseType: 'blob'`) in `frontend/src/api/reportApi.ts`, `ReportsPage.tsx`, and `ExecutionDetailsPage.tsx` with proper `URL.revokeObjectURL` cleanup.
   - Created `backend/test_pdf_reports.py` (12 tests verifying `%PDF-1.` structure, ASCII85+FlateDecode stream text, multi-page pagination, XML escaping, 401/403/404, and zero path leaks) and `docs/PDF_REPORTS.md`.
   - Full 14-suite backend regression pipeline passing (**234 / 234 tests**).
+
+- [x] **Day 19: Project Management, Search, Filtering & Application Polish**
+  - Enriched `ProjectResponse` (`total_executions`, `latest_execution_status`) and added server-side `search`, `language`, `status`, `sort` (`newest`, `oldest`, `name_asc`, `name_desc`) on `GET /api/projects`, plus `POST /api/projects/{id}/archive` to preserve execution history.
+  - Upgraded `GET /api/executions` (`backend/app/api/dashboard.py`) with `search` (project name / `#id`), `status` (`completed`, `failed_tests`, `timed_out`, `infrastructure_error`), `range` (`7d`, `30d`, `all`), and `sort` (`newest`, `oldest`).
+  - Built `ProjectDetailsPage.tsx` (`/projects/:projectId`), `EditProjectModal.tsx`, and `ConfirmDialog.tsx`; upgraded `ProjectsPage.tsx` and `ExecutionsPage.tsx` with 300ms debounced search, filters, sorting, and reset controls; removed non-functional theme buttons from `SettingsPage.tsx`.
+  - Created `backend/test_project_management.py` (12 tests) and `docs/PROJECT_MANAGEMENT.md`.
+  - Full 15-suite backend regression pipeline passing (**246 / 246 tests**) and `tsc --noEmit` + `vite build` passing cleanly.

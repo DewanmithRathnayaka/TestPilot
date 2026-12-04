@@ -7,9 +7,23 @@ export interface CreateProjectPayload {
   language?: string;
 }
 
+export interface UpdateProjectPayload {
+  name?: string;
+  description?: string;
+  language?: string;
+  status?: string;
+}
+
+export interface ProjectListParams {
+  search?: string;
+  language?: string;
+  status?: string;
+  sort?: 'newest' | 'oldest' | 'name_asc' | 'name_desc';
+}
+
 export const projectApi = {
-  async list(): Promise<Project[]> {
-    const res = await apiClient.get<Project[]>('/api/projects');
+  async list(params?: ProjectListParams): Promise<Project[]> {
+    const res = await apiClient.get<Project[]>('/api/projects', { params });
     return res.data;
   },
 
@@ -20,6 +34,16 @@ export const projectApi = {
 
   async create(payload: CreateProjectPayload): Promise<Project> {
     const res = await apiClient.post<Project>('/api/projects', payload);
+    return res.data;
+  },
+
+  async update(projectId: number, payload: UpdateProjectPayload): Promise<Project> {
+    const res = await apiClient.put<Project>(`/api/projects/${projectId}`, payload);
+    return res.data;
+  },
+
+  async archive(projectId: number): Promise<Project> {
+    const res = await apiClient.post<Project>(`/api/projects/${projectId}/archive`);
     return res.data;
   },
 

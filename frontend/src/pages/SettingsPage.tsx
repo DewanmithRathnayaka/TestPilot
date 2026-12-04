@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { useNavigate } from 'react-router-dom';
-import { LogOut, Palette, ShieldCheck, User } from 'lucide-react';
+import { LogOut, ShieldCheck, User } from 'lucide-react';
 import { PageHeader } from '../components/common/PageHeader';
 import { Button } from '../components/common/Button';
 import { useAuth } from '../context/AuthContext';
@@ -8,7 +8,6 @@ import { useAuth } from '../context/AuthContext';
 export const SettingsPage: React.FC = () => {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
-  const [themePreference, setThemePreference] = useState<'light' | 'system'>('light');
 
   const handleLogout = () => {
     logout();
@@ -19,7 +18,7 @@ export const SettingsPage: React.FC = () => {
     <div className="space-y-6 max-w-3xl">
       <PageHeader
         title="Settings"
-        description="Manage your TestPilot account profile and interface preferences."
+        description="View your TestPilot account profile and manage your active session."
       />
 
       <section className="bg-white rounded-xl border border-slate-200 p-6 shadow-2xs space-y-4">
@@ -43,7 +42,7 @@ export const SettingsPage: React.FC = () => {
               Account Status
             </span>
             <span className="font-medium text-emerald-700 inline-flex items-center gap-1 mt-0.5">
-              <ShieldCheck className="w-4 h-4" /> Authenticated via JWT
+              <ShieldCheck className="w-4 h-4" /> Authenticated via JWT Bearer
             </span>
           </div>
           <div>
@@ -54,31 +53,6 @@ export const SettingsPage: React.FC = () => {
               {user?.created_at ? new Date(user.created_at).toLocaleDateString() : '—'}
             </span>
           </div>
-        </div>
-      </section>
-
-      <section className="bg-white rounded-xl border border-slate-200 p-6 shadow-2xs space-y-3">
-        <div className="flex items-center gap-2">
-          <Palette className="w-4 h-4 text-indigo-600" />
-          <h2 className="text-base font-semibold text-slate-900">Theme Preference</h2>
-        </div>
-        <p className="text-xs text-slate-500">
-          Light SaaS theme is enabled by default for readability during code and report inspection.
-        </p>
-        <div className="flex gap-2 pt-1">
-          {(['light', 'system'] as const).map((mode) => (
-            <button
-              key={mode}
-              onClick={() => setThemePreference(mode)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-medium border capitalize cursor-pointer ${
-                themePreference === mode
-                  ? 'bg-indigo-600 text-white border-indigo-600'
-                  : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-50'
-              }`}
-            >
-              {mode} Theme
-            </button>
-          ))}
         </div>
       </section>
 

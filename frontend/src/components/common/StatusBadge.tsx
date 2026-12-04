@@ -35,6 +35,7 @@ const STYLE_MAP: Record<string, string> = {
   failed: 'bg-rose-50 text-rose-700 border-rose-200',
   error: 'bg-rose-50 text-rose-700 border-rose-200',
   Invalid: 'bg-rose-50 text-rose-700 border-rose-200',
+  Archived: 'bg-slate-100 text-slate-600 border-slate-300',
   infrastructure_error: 'bg-purple-50 text-purple-700 border-purple-200',
 };
 

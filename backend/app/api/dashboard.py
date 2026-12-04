@@ -109,23 +109,50 @@ def list_user_executions(
     status_filter: Optional[str] = Query(
         None,
         alias="status",
-        description="Optional filter: all, passed, failed, timed_out",
+        description="Optional filter: all, completed, passed, failed_tests, failed, timed_out, infrastructure_error",
     ),
+    search: Optional[str] = Query(None, max_length=100, description="Search by project name or execution ID"),
+    date_range: Literal["7d", "30d", "all"] = Query("all", alias="range", description="Date range: 7d, 30d, or all"),
+    sort: Literal["newest", "oldest"] = Query("newest", description="Sort order: newest or oldest"),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> UserExecutionHistoryResponse:
-    """Returns paginated, newest-first execution history for the authenticated user."""
+    """Returns paginated execution history for the authenticated user with search, filters, and sorting."""
     query = (
         db.query(TestExecution, Project.name)
         .join(Project, TestExecution.project_id == Project.id)
         .filter(TestExecution.user_id == current_user.id)
     )
 
-    if status_filter == "passed":
+    if search and search.strip():
+        raw_q = search.strip()
+        id_str = raw_q.lstrip("#")
+        if id_str.isdigit():
+            query = query.filter(
+                (TestExecution.id == int(id_str)) | (Project.name.ilike(f"%{raw_q}%"))
+            )
+        else:
+            query = query.filter(Project.name.ilike(f"%{raw_q}%"))
+
+    if date_range in ("7d", "30d"):
+        days = 6 if date_range == "7d" else 29
+        start_dt = datetime.combine(
+            datetime.now(timezone.utc).date() - timedelta(days=days),
+            datetime.min.time(),
+            tzinfo=timezone.utc,
+        )
+        query = query.filter(TestExecution.created_at >= start_dt)
+
+    if status_filter in ("passed", "completed"):
         query = query.filter(
             TestExecution.status == ExecutionStatus.COMPLETED.value,
             TestExecution.failed_tests == 0,
             TestExecution.error_tests == 0,
+        )
+    elif status_filter == "failed_tests":
+        query = query.filter(
+            TestExecution.status == ExecutionStatus.COMPLETED.value,
+            (TestExecution.failed_tests > 0) | (TestExecution.error_tests > 0),
         )
     elif status_filter == "failed":
         query = query.filter(
@@ -138,13 +165,21 @@ def list_user_executions(
         )
     elif status_filter == "timed_out":
         query = query.filter(TestExecution.status == ExecutionStatus.TIMED_OUT.value)
+    elif status_filter == "infrastructure_error":
+        query = query.filter(TestExecution.status == ExecutionStatus.INFRASTRUCTURE_ERROR.value)
 
     total = query.count()
     total_pages = math.ceil(total / page_size) if total > 0 else 0
     offset = (page - 1) * page_size
 
+    order_clauses = (
+        (TestExecution.created_at.asc(), TestExecution.id.asc())
+        if sort == "oldest"
+        else (TestExecution.created_at.desc(), TestExecution.id.desc())
+    )
+
     rows = (
-        query.order_by(TestExecution.created_at.desc(), TestExecution.id.desc())
+        query.order_by(*order_clauses)
         .offset(offset)
         .limit(page_size)
         .all()
