@@ -10,7 +10,7 @@ This document tracks daily milestones, completed objectives, and upcoming phases
 |---|---|---|
 | **Week 1 (Days 1–7)** | Foundations, Architecture, Auth, Database & Upload Pipeline | 🟢 Completed (Days 1–7 Complete) |
 | **Week 2 (Days 8–14)** | Docker Sandboxing, Pytest Engine & Result Processing | 🟢 Completed (Days 8–14 Complete) |
-| **Week 3 (Days 15–21)** | Frontend Dashboard, PDF Reporting & Final Hardening | 🟡 In Progress (Day 20 Complete) |
+| **Week 3 (Days 15–21)** | Frontend Dashboard, PDF Reporting & Final Hardening | 🟢 Completed (Days 15–21 Complete) |
 
 ---
 
@@ -309,3 +309,9 @@ This document tracks daily milestones, completed objectives, and upcoming phases
   - Fixed 4 code bugs (`BUG-01` disk cleanup on project delete, `BUG-02` bounded decompressed byte counting during ZIP extraction, `BUG-03` SQLite `PRAGMA foreign_keys=ON`, `BUG-04` invalid route ID handling in `ProjectDetailsPage` and `ExecutionDetailsPage`) and aligned documentation.
   - Created `backend/test_day20_qa.py` (8 E2E, security, DB cascade, and local performance tests) and `docs/FINAL_QA_REPORT.md`.
   - Full 16-suite backend regression pipeline passing (**254 / 254 tests**; 3 live Docker kernel tests remain **BLOCKED** due to no Docker Engine on host) and `tsc --noEmit` + `vite build` passing cleanly.
+
+- [x] **Day 21: Finalization, Documentation, Demonstration & Presentation Preparation**
+  - Finalized root `README.md` with all 20 required academic, setup, security, testing, and limitation sections.
+  - Authored complete documentation suite under `docs/`: `SYSTEM_ARCHITECTURE.md`, `DATABASE_DESIGN.md`, `API_DOCUMENTATION.md`, `SECURITY_AND_SANDBOXING.md`, `TESTING_AND_QUALITY_ASSURANCE.md`, `USER_GUIDE.md`, `DEVELOPER_GUIDE.md`, `ICT_EXPO_DEMO_SCRIPT.md`, `ICT_EXPO_PRESENTATION.md`, `SUPERVISOR_QA.md`, `DEMO_TROUBLESHOOTING.md`, and `FINAL_PROJECT_READINESS.md`.
+  - Created safe `demo-calculator/` sample projects (`scenario-a-passing` and `scenario-b-failing` + packaged `.zip` archives) validated statically against TestPilot's upload/AST rules.
+  - Verified final regression pipeline (`254/254` backend tests + clean frontend build) and declared final verdict: **READY WITH KNOWN LIMITATIONS**.
