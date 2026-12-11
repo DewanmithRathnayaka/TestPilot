@@ -10,6 +10,7 @@ CRITICAL SECURITY PRINCIPLE:
   with capped CPU, memory, and PIDs, with read-only root filesystems and dropped capabilities.
 """
 import logging
+import os
 import time
 from typing import Dict, Any, Tuple, Optional, List
 
@@ -66,31 +67,57 @@ class DockerManager:
         If no client is supplied, connects to Docker daemon via environment.
         """
         self._client = client
+        self._injected_client = client is not None
         self._config = config or default_sandbox_config
 
     def get_client(self) -> Any:
         """
         Retrieves the active Docker client or instantiates one from environment.
+        On Windows with Docker Desktop WSL2, falls back to the desktop-linux named pipe
+        if DOCKER_HOST is not set and the default pipe is unavailable.
         Raises DockerNotAvailableError if Docker is unreachable or the SDK is missing.
         """
         if self._client is not None:
-            return self._client
+            if self._injected_client:
+                return self._client
+            try:
+                self._client.ping()
+                return self._client
+            except Exception:
+                self._client = None
 
         if docker is None:
             raise DockerNotAvailableError(
                 "The 'docker' Python SDK is not installed in the backend environment."
             )
 
+        last_err: Optional[Exception] = None
         try:
-            self._client = docker.from_env()
-            # Test connectivity
-            self._client.ping()
+            client = docker.from_env()
+            client.ping()
+            self._client = client
             return self._client
         except Exception as e:
-            logger.warning(f"Failed to connect to Docker daemon: {type(e).__name__}: {str(e)}")
-            raise DockerNotAvailableError(
-                "Docker daemon is not running or unreachable. Ensure Docker Desktop is installed and running."
-            )
+            last_err = e
+
+        # Windows Docker Desktop WSL2 fallback when DOCKER_HOST is not explicitly set
+        if os.name == "nt" and not os.getenv("DOCKER_HOST"):
+            desktop_pipe = "npipe:////./pipe/dockerDesktopLinuxEngine"
+            try:
+                client = docker.DockerClient(base_url=desktop_pipe)
+                client.ping()
+                self._client = client
+                logger.info("Connected to Docker Desktop via desktop-linux named pipe.")
+                return self._client
+            except Exception as e:
+                last_err = e
+
+        logger.warning(
+            f"Failed to connect to Docker daemon: {type(last_err).__name__}: {str(last_err)}"
+        )
+        raise DockerNotAvailableError(
+            "Docker daemon is not running or unreachable. Ensure Docker Desktop is installed and running."
+        )
 
     def check_docker_availability(self) -> Tuple[bool, str]:
         """

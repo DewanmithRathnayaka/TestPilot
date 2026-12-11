@@ -115,19 +115,23 @@ def run_day16_integration_tests():
     passed += 1
     print("✓ [09/14] POST /api/projects/{id}/analyze returned valid AST structure")
 
-    # 10. Run tests (live offline Docker -> infrastructure_error persisted)
+    # 10. Run tests (completed if Docker online, infrastructure_error if offline)
+    from app.services.execution_service import execution_service as _live_exec_svc
+    docker_online, _ = _live_exec_svc.docker_mgr.check_docker_availability()
+    expected_status = "completed" if docker_online else "infrastructure_error"
     r_run = client.post(f"/api/projects/{proj_id}/run-tests", headers=hdr_a)
     assert r_run.status_code == 200
     exec_id = int(r_run.json()["execution_id"])
-    assert r_run.json()["status"] == "infrastructure_error"
+    assert r_run.json()["status"] == expected_status, f"Expected {expected_status}, got {r_run.json()['status']}"
     passed += 1
-    print("✓ [10/14] POST /api/projects/{id}/run-tests handled offline Docker & persisted run")
+    print(f"✓ [10/14] POST /api/projects/{id}/run-tests ({expected_status}) & persisted run")
 
     # 11. Cross-project execution history & filters
     r_hist = client.get("/api/executions?page=1&page_size=10", headers=hdr_a)
     assert r_hist.status_code == 200 and r_hist.json()["total"] == 1
-    r_hist_failed = client.get("/api/executions?page=1&page_size=10&status=failed", headers=hdr_a)
-    assert r_hist_failed.status_code == 200 and r_hist_failed.json()["total"] == 1
+    filter_status = "completed" if docker_online else "failed"
+    r_hist_filtered = client.get(f"/api/executions?page=1&page_size=10&status={filter_status}", headers=hdr_a)
+    assert r_hist_filtered.status_code == 200 and r_hist_filtered.json()["total"] == 1
     passed += 1
     print("✓ [11/14] GET /api/executions returned paginated user executions & filters")
 

@@ -315,3 +315,7 @@ This document tracks daily milestones, completed objectives, and upcoming phases
   - Authored complete documentation suite under `docs/`: `SYSTEM_ARCHITECTURE.md`, `DATABASE_DESIGN.md`, `API_DOCUMENTATION.md`, `SECURITY_AND_SANDBOXING.md`, `TESTING_AND_QUALITY_ASSURANCE.md`, `USER_GUIDE.md`, `DEVELOPER_GUIDE.md`, `ICT_EXPO_DEMO_SCRIPT.md`, `ICT_EXPO_PRESENTATION.md`, `SUPERVISOR_QA.md`, `DEMO_TROUBLESHOOTING.md`, and `FINAL_PROJECT_READINESS.md`.
   - Created safe `demo-calculator/` sample projects (`scenario-a-passing` and `scenario-b-failing` + packaged `.zip` archives) validated statically against TestPilot's upload/AST rules.
   - Verified final regression pipeline (`254/254` backend tests + clean frontend build) and declared final verdict: **READY WITH KNOWN LIMITATIONS**.
+  - **Live Docker Verification Update (Docker Desktop 29.10.1 / WSL2):**
+    - Fixed Windows `desktop-linux` named pipe fallback & reconnect in `backend/app/services/docker_manager.py`, `.env` loading in `backend/app/core/config.py`, and live `/api/health` badge in `frontend/src/components/layout/TopNavbar.tsx`.
+    - Added `backend/test_live_docker.py` (8/8 live Docker sandbox & Pytest tests) and `backend/test_live_e2e.py` (6/6 live API + Docker + PDF + 10s timeout tests), plus `start-testpilot.ps1`.
+    - Verified all 18 backend suites (**268 / 268 tests passing**, including **14 live non-mocked Docker tests**) and `tsc --noEmit` + `vite build`.

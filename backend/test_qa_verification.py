@@ -190,20 +190,24 @@ def run_qa_verification():
     passed += 1
     print("✓ [11/15] ExecutionService: Container cleanup failure retried safely (2 calls)")
 
-    # 12. Real API run-tests when Docker is offline on host -> persists infrastructure_error in SQLite
+    # 12. Real API run-tests (completed if Docker online, infrastructure_error if offline)
+    from app.services.execution_service import execution_service as _live_exec_svc
+    docker_online, _ = _live_exec_svc.docker_mgr.check_docker_availability()
+    expected_status = "completed" if docker_online else "infrastructure_error"
     real_run = client.post(f"/api/projects/{proj_id}/run-tests", headers={"Authorization": f"Bearer {token_a}"})
     assert real_run.status_code == 200
     run_data = real_run.json()
-    assert run_data["status"] == "infrastructure_error"
+    assert run_data["status"] == expected_status, f"Expected {expected_status}, got {run_data['status']}"
     assert run_data["execution_id"] is not None
     passed += 1
-    print("✓ [12/15] Live API (Docker offline): Recorded infrastructure_error cleanly in SQLite")
+    print(f"✓ [12/15] Live API (Docker {'online' if docker_online else 'offline'}): Recorded {expected_status} cleanly in SQLite")
 
     # 13. Execution history API reflects persisted run & matches DB
     hist_res = client.get(f"/api/projects/{proj_id}/executions?page=1&page_size=10", headers={"Authorization": f"Bearer {token_a}"})
     assert hist_res.status_code == 200
     assert hist_res.json()["total"] >= 1
-    assert hist_res.json()["statistics"]["infrastructure_error_executions"] >= 1
+    stat_key = "successful_executions" if docker_online else "infrastructure_error_executions"
+    assert hist_res.json()["statistics"][stat_key] >= 1
     passed += 1
     print("✓ [13/15] Live API History: Persisted execution matches DB & statistics")
 

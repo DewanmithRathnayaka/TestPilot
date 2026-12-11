@@ -1,7 +1,8 @@
-# TestPilot – Final Project Readiness Assessment (Day 21)
+# TestPilot – Final Project Readiness Assessment
 
 **Project:** TestPilot – Web-Based Automated Software Testing and Reporting Platform  
-**Classification:** Undergraduate Academic Prototype (BICT)
+**Classification:** Undergraduate Academic Prototype (BICT)  
+**Docker Environment:** Docker Desktop `29.10.1` (`desktop-linux` WSL2 backend), `testpilot-runner:latest`
 
 ---
 
@@ -9,52 +10,36 @@
 
 | Feature | Status | Evidence / Notes |
 |---|---|---|
-| **User authentication** | **VERIFIED** | Argon2id hashing, HS256 JWT issuance/expiry, `401` on invalid/expired/missing tokens (`test_auth.py` 19/19, `test_day20_qa.py`). |
-| **Project management** | **VERIFIED** | Create, read, update, search, language/status filter, sort, archive, and delete with disk cleanup (`test_database.py` 10/10, `test_project_management.py` 12/12, `test_day20_qa.py`). |
-| **ZIP upload security** | **VERIFIED** | 10 MB stream cap, `PK` magic bytes, Zip Slip `relative_to()`, symlink block, and bounded decompressed extraction (`test_upload.py` 17/17). |
-| **Project analysis** | **VERIFIED** | In-memory `ast.parse()`, syntax diagnostics, Pytest candidate discovery, `requirements.txt` inspection (`test_analysis.py` 29/29). |
-| **Docker sandbox** | **PARTIALLY VERIFIED / BLOCKED** | `DockerSandboxSecurityConfig`, volume mount guards, and mocked lifecycle verified (`test_docker.py` 22/22, `test_sandbox_security.py` 20/20); **live Linux kernel enforcement is BLOCKED** because Docker Engine is not installed on the host. |
-| **Pytest execution** | **PARTIALLY VERIFIED / BLOCKED** | `ExecutionService` orchestration, sentinel extraction, timeout handling, and cleanup verified with mocked Docker SDK (`test_execution.py` 18/18, `test_qa_verification.py` 15/15); **live container execution is BLOCKED** on this host. |
-| **Result processing** | **VERIFIED** | JSON report parser, regex fallback, summary recomputation, and message/traceback truncation (`test_result_processing.py` 20/20). |
-| **Execution history** | **VERIFIED** | SQLite persistence, `PRAGMA foreign_keys=ON`, pagination, search/filter/sort, and ownership `403` (`test_execution_history.py` 20/20, `test_project_management.py`). |
-| **Dashboard analytics** | **VERIFIED** | SQLite aggregations (`7d`/`30d`/`all`), success rate, trend/distribution/activity endpoints (`test_dashboard_analytics.py` 10/10). |
-| **PDF reporting** | **VERIFIED** | ReportLab in-memory PDF generation, multi-page pagination, XML escaping, `application/pdf` headers, and `403` isolation (`test_pdf_reports.py` 12/12, `test_day20_qa.py`). |
-| **Frontend integration** | **PARTIALLY VERIFIED** | Connected to live FastAPI endpoints (`test_api_integration.py` 14/14), `tsc --noEmit` (0 errors), `vite build` clean, all 6 tables wrapped in `overflow-x-auto`; headless interactive browser click-through not run in this session. |
-| **Automated testing** | **VERIFIED** | 16 backend suites (`254/254` passed, `0` failed, `0` skipped; `3` live Docker tests documented as `BLOCKED`). |
+| **User authentication** | **VERIFIED** | Argon2id hashing, HS256 JWT issuance/expiry, `401` on invalid/expired/missing tokens (`test_auth.py` 19/19, `test_day20_qa.py`, `test_live_e2e.py`). |
+| **Project management** | **VERIFIED** | Create, read, update, search, filter, sort, archive, and disk-safe delete (`test_database.py` 10/10, `test_project_management.py` 12/12, `test_day20_qa.py`). |
+| **ZIP upload security** | **VERIFIED** | 10 MB stream cap, `PK` magic bytes, Zip Slip `relative_to()`, symlink block, bounded decompression (`test_upload.py` 17/17). |
+| **Project analysis** | **VERIFIED** | In-memory `ast.parse()`, syntax diagnostics, Pytest candidate discovery (`test_analysis.py` 29/29). |
+| **Docker sandbox** | **VERIFIED (LIVE)** | Live `testpilot-runner:latest` containers verified `UID 1000`, `network_mode="none"`, `128m` memory/swap, `0.5` CPU, `64` PIDs, `read_only=True`, `noexec /tmp`, `cap_drop=["ALL"]`, `no-new-privileges`, `10s` timeout, and zero container leaks (`test_live_docker.py` 8/8 + `HostConfig` inspection). |
+| **Pytest execution** | **VERIFIED (LIVE)** | Live Docker execution of `demo-calculator` passing (`5/5`), failing (`4/5`), and `10s` timeout (`test_live_docker.py` 8/8, `test_live_e2e.py` 6/6). |
+| **Result processing** | **VERIFIED** | JSON report parser, regex fallback, summary recomputation, truncation (`test_result_processing.py` 20/20, `test_live_e2e.py`). |
+| **Execution history** | **VERIFIED** | SQLite `PRAGMA foreign_keys=ON`, pagination, search/filter/sort, `403` isolation (`test_execution_history.py` 20/20). |
+| **Dashboard analytics** | **VERIFIED** | SQLite aggregations (`7d`/`30d`/`all`), success rate, trend/distribution charts (`test_dashboard_analytics.py` 10/10). |
+| **PDF reporting** | **VERIFIED (LIVE)** | ReportLab in-memory PDFs verified on live Docker pass & fail runs (`test_pdf_reports.py` 12/12, `test_live_e2e.py`). |
+| **Frontend integration** | **PARTIALLY VERIFIED** | Connected to live FastAPI (`test_api_integration.py` 14/14), `tsc --noEmit` (`0` errors), `vite build` clean, live Vite (`5173`) & FastAPI (`8000`) probed `HTTP 200`; automated Chrome DevTools click-through blocked by Chrome `DevToolsActivePort` not enabled. |
+| **Automated testing** | **VERIFIED** | **268 / 268** backend tests passed across 18 suites (`254` unit/API/mocked + `14` live non-mocked Docker tests), `0` failed, `0` skipped. |
 
 ---
 
 ## B. Testing Summary
-- **Backend Automated Tests Passed:** **254**
-- **Failed:** **0**
-- **Skipped:** **0**
-- **Blocked:** **3** (`QA-10`, `QA-11`, `QA-12` live Docker kernel isolation tests)
-- **Docker Integration Tests Verified:** `42` mocked/config tests (`test_docker.py` + `test_sandbox_security.py`); `0` live Docker daemon tests on current host.
-- **End-to-End Tests Verified:** `8/8` checks in `backend/test_day20_qa.py` (using mocked Docker SDK for the container step).
+- **Live Docker & Live E2E Tests Passed (NO MOCKS):** **14** (`test_live_docker.py` 8/8 + `test_live_e2e.py` 6/6)
+- **Unit / Integration / API / Security / Mocked Tests Passed:** **254** (across 16 suites)
+- **Total Backend Automated Tests Passed:** **268** (`0` failed, `0` skipped)
+- **Blocked:** Automated Chrome DevTools browser run (`DevToolsActivePort` missing on host Chrome)
 
 ---
 
 ## C. Security Assessment
-- **Verified Controls:** Argon2id passwords, HS256 JWT expiry, cross-user `403` isolation across all endpoints, Zip Slip & symlink rejection, bounded ZIP extraction, in-memory AST parsing (zero host code execution), no runtime `pip install`, `DockerSandboxSecurityConfig` validators, volume mount guards (`docker.sock`, `.env`, `testpilot.db`, writable mounts blocked), and disk cleanup on delete.
-- **Unverified Controls:** Live Linux kernel enforcement of `network_mode="none"`, `mem_limit="128m"`, `pids_limit=64`, and `10s` container timeout (requires Docker Desktop / Docker Engine).
-- **Remaining Risks:** Default development `JWT_SECRET_KEY` fallback in `config.py` (must be overridden in production), shared Linux kernel in standard Docker (production should use gVisor/Kata/VMs).
+- **Verified Protections (Live Docker + Backend):** Non-root `UID 1000`, `--network none`, `128m` RAM/swap, `0.5` CPU, `64` PIDs, `read_only=True` root, `noexec /tmp`, `cap_drop=["ALL"]`, `no-new-privileges`, `10s` timeout + cleanup, mount guards (`docker.sock`, `.env`, `testpilot.db`), Zip Slip/Bomb/symlink defenses, Argon2id, HS256 JWT, and `403` cross-user isolation.
+- **Remaining Limitations & Risks:** Standard Docker containers share the host WSL2 Linux kernel (production should use gVisor/Kata/VMs); `.env` should override the development fallback `JWT_SECRET_KEY` outside local use; student `requirements.txt` packages are not installed at runtime.
 
 ---
 
-## D. Demonstration Readiness
-- **Local Demonstration:** Ready (FastAPI + React + SQLite + `demo-calculator/` ZIPs).
-- **Supervisor Evaluation:** Ready (comprehensive docs, Q&A, architecture, DB, and honest QA evidence).
-- **ICT Expo Presentation:** Ready (10-slide outline + 8–9 min demo script + recorded/mocked fallback for Docker if presenting without Docker Desktop).
-
----
-
-## E. Remaining Tasks
-- **Non-Critical / Host-Dependent:** Install Docker Desktop on the demonstration machine and run `docker build -t testpilot-runner:latest docker/runner` if live container execution is desired during the Expo.
-- **Optional Manual Check:** Click through the UI in a browser at `http://localhost:5173` before the presentation to capture genuine screenshots for slides if desired.
-
----
-
-## F. Final Verdict
+## D. Final Verdict
 **READY WITH KNOWN LIMITATIONS**
 
-All core application, database, security-validation, analytics, and PDF reporting features are implemented and verified (`254/254` automated backend tests passing, clean TypeScript/Vite build, `0` known critical bugs). The only limitation is that live Docker kernel sandbox execution (`QA-10`–`QA-12`) could not be executed on the current Windows host because Docker Engine is not installed locally. As an undergraduate academic prototype, TestPilot is ready for demonstration and supervisor evaluation.
+Every backend, database, security-sandbox, live Docker Pytest execution (`demo-calculator` passing, failing, timeout, cleanup), analytics, and PDF reporting workflow is now **verified end-to-end against real Docker Engine `29.10.1` and `testpilot-runner:latest`** (`268/268` backend tests passing, `0` failures, `0` skipped). The only remaining item is a quick manual click-through in your own Chrome browser at `http://127.0.0.1:5173` since Chrome remote debugging was not enabled for automated headless clicking.

@@ -1,7 +1,7 @@
-# TestPilot – Final Quality Assurance & Security Verification Report (Day 20)
+# TestPilot – Final Quality Assurance & Security Verification Report
 
-**Date:** December 4, 2026  
-**Scope:** Full-stack QA, regression testing, bug fixing, security verification, database integrity, performance checks, and documentation alignment across Days 1–20.
+**Date:** December 7, 2026  
+**Environment:** Windows 10, Python 3.12, Node.js, Docker Desktop `29.10.1` (`desktop-linux` / WSL2 Linux kernel), `testpilot-runner:latest` (`python:3.11-slim-bookworm`)
 
 ---
 
@@ -9,14 +9,17 @@
 
 | Metric | Count | Notes |
 |---|---|---|
-| **Total Backend Automated Tests Executed** | **254** | Across 16 standalone suites (`test_api.py` through `test_day20_qa.py`) |
-| **Passed Tests (Backend)** | **254** | 100% pass rate on all executed automated tests |
-| **Failed Tests** | **0** | 0 failures after Day 20 bug fixes |
+| **Total Backend Automated Tests Executed** | **268** | Across 18 standalone suites (`254` unit/API/mocked + `14` **live Docker** tests) |
+| **Passed Tests (Live Docker & Live E2E – NO MOCKS)** | **14** | `test_live_docker.py` (8/8) + `test_live_e2e.py` (6/6) + real `HostConfig` inspection |
+| **Passed Tests (Unit, Integration, API, Security, Mocked SDK)** | **254** | Across 16 suites (`test_api.py` through `test_day20_qa.py`) |
+| **Failed Tests** | **0** | 0 failures after all fixes |
 | **Skipped Tests** | **0** | No tests were skipped or disabled |
-| **Blocked Tests** | **3** | Live Docker kernel cgroup/network/timeout tests (`QA-10`, `QA-11`, `QA-12`) — Docker Engine is not installed on the host OS |
-| **Frontend Typecheck & Production Build** | **PASS** | `npx tsc --noEmit` (0 errors) + `vite build` (2937 modules in 6.16s) |
+| **Blocked Checks** | **1** | Automated Chrome DevTools click-through (`DevToolsActivePort` not enabled on host Chrome) |
+| **Frontend Typecheck & Production Build** | **PASS** | `npx tsc --noEmit` (0 errors) + `vite build` clean; live `127.0.0.1:5173` & `127.0.0.1:8000` probed `HTTP 200` |
 
-> **Important Distinction:** Mocked Docker SDK tests (`test_docker.py`, `test_sandbox_security.py`, `test_execution.py`, `test_day20_qa.py`) verify TestPilot's orchestration, configuration validation, volume guards, and cleanup logic. They are **not** reported as proof of live Linux kernel cgroup isolation, which remains **BLOCKED** until tested on a Docker-enabled host.
+> **Strict Evidence Distinction:**  
+> - **14 Live Docker Tests** (`test_live_docker.py` + `test_live_e2e.py`) executed real containers from `testpilot-runner:latest` against Docker Engine `29.10.1` with zero mocks.  
+> - **Mocked SDK Tests** (`test_docker.py`, `test_sandbox_security.py`, `test_execution.py`, `test_day20_qa.py`) verify error-handling branches and orchestration logic separately.
 
 ---
 
@@ -24,13 +27,15 @@
 
 | Category | Suites / Checks | Tests | Result |
 |---|---|---|---|
+| **Live Docker Security & Pytest (NO MOCKS)** | `test_live_docker.py` + `HostConfig` inspect | 8 | ✅ 8/8 Passed (Live) |
+| **Live End-to-End API + Docker + PDF (NO MOCKS)** | `test_live_e2e.py` (`demo-calculator` pass/fail + 10s timeout) | 6 | ✅ 6/6 Passed (Live) |
 | **Core REST & Health APIs** | `test_api.py` | 8 | ✅ 8/8 Passed |
 | **Database & ORM CRUD** | `test_database.py` | 10 | ✅ 10/10 Passed |
 | **Authentication & Multi-Tenant AuthZ** | `test_auth.py` | 19 | ✅ 19/19 Passed |
 | **ZIP Upload, Zip Slip & Zip Bomb** | `test_upload.py` | 17 | ✅ 17/17 Passed |
 | **AST Static Analysis Engine** | `test_analysis.py` | 29 | ✅ 29/29 Passed |
-| **Docker Manager (Mocked SDK)** | `test_docker.py` | 22 | ✅ 22/22 Passed |
-| **Sandbox Security Config & Guards** | `test_sandbox_security.py` | 20 | ✅ 20/20 Passed |
+| **Docker Manager (Mocked SDK Error Branches)** | `test_docker.py` | 22 | ✅ 22/22 Passed |
+| **Sandbox Security Config & Mount Guards** | `test_sandbox_security.py` | 20 | ✅ 20/20 Passed |
 | **Pytest Execution Service (Mocked)** | `test_execution.py` | 18 | ✅ 18/18 Passed |
 | **Result Processing & Parser** | `test_result_processing.py` | 20 | ✅ 20/20 Passed |
 | **Execution History & Pagination** | `test_execution_history.py` | 20 | ✅ 20/20 Passed |
@@ -40,64 +45,45 @@
 | **PDF Report Generation & Download** | `test_pdf_reports.py` | 12 | ✅ 12/12 Passed |
 | **Project Management, Search & Archive** | `test_project_management.py` | 12 | ✅ 12/12 Passed |
 | **Day 20 E2E, Security, DB & Perf** | `test_day20_qa.py` | 8 | ✅ 8/8 Passed |
-| **Live Docker Kernel Isolation** | `QA-10`, `QA-11`, `QA-12` (`docs/QA_TEST_MATRIX.md`) | 3 | ⛔ **BLOCKED** (No Docker Engine on host) |
-| **Frontend Build & Static Quality** | `tsc --noEmit`, `vite build`, table overflow & `console.log` scan | — | ✅ Verified |
+| **Frontend Build & Live HTTP Probe** | `tsc --noEmit`, `vite build`, live `8000`/`5173` probes | — | ✅ Verified |
+| **Headless Chrome DevTools Automation** | `browser` subagent | — | ⛔ **BLOCKED** (`DevToolsActivePort` missing) |
 
 ---
 
-## C. Security Verification
+## C. Security Verification (Updated with Live Docker Results)
 
-### Verified Controls
-1. **Password Hashing & JWT:** Argon2id (`pwdlib`) hashing, HS256 JWTs, expired/invalid/missing token rejection (`401`).
-2. **Multi-Tenant Authorization:** Ownership checks (`project.user_id == current_user.id`) across project CRUD, archive, upload, analyze, run-tests, execution history, execution details, and PDF downloads (`403 Forbidden` on cross-user access).
-3. **Upload Hardening:** 10 MB stream cap, `PK` magic bytes check, Zip Slip `Path.relative_to()` validation, symlink rejection (`0o120000`), compression ratio guard, and **actual decompressed byte counting during extraction** (Day 20 fix `BUG-02`).
-4. **Static Analysis Boundary:** Uses `ast.parse()` in memory; never imports or executes uploaded student code.
-5. **Docker Sandbox Config & Volume Guards:** `network_mode="none"`, `mem_limit="128m"`, `memswap_limit="128m"`, `cpu_quota=50000`, `pids_limit=64`, `user="1000:1000"`, `read_only=True`, `cap_drop=["ALL"]`, `security_opt=["no-new-privileges"]`, `/tmp` `noexec,nosuid`, and mount rejection for `docker.sock`, `.env`, `testpilot.db`, and writable workspace mounts.
-6. **Zero Secret/Path Exposure:** `storage_path` and `hashed_password` are never returned by APIs or rendered in PDFs.
+### Verified Controls (Live Docker Container + Backend)
+1. **Non-Root Container Execution:** Live container verified `UID=1000` (`sandboxuser`) and `Config.User == "1000:1000"`.
+2. **Network Isolation:** Live `socket.connect(('1.1.1.1', 80))` failed inside container (`NET=BLOCKED:OSError`) and `HostConfig.NetworkMode == "none"`.
+3. **Memory & Swap Limit:** Live `HostConfig.Memory == 134217728` (128 MB) and `HostConfig.MemorySwap == 134217728`.
+4. **CPU & PID Limits:** Live `HostConfig.CpuQuota == 50000`, `CpuPeriod == 100000`, and `PidsLimit == 64`.
+5. **Read-Only Root & Non-Executable `/tmp`:** Live container failed writing `/root_write_test` (`RO=True`) and failed executing `/tmp/t.sh` (`NOEXEC=True`, `PermissionError`).
+6. **Capabilities & Privileges:** Live `HostConfig.CapDrop == ["ALL"]`, `SecurityOpt == ["no-new-privileges"]`, `Privileged == False`.
+7. **Live Watchdog Timeout & Cleanup:** Live `time.sleep(25)` project terminated at `11.44s` (`timed_out=True`) with zero lingering containers afterward.
+8. **Auth, Ownership, Upload & AST:** Argon2id, HS256 JWT, `403` cross-user isolation, Zip Slip/Bomb/symlink defenses, bounded extraction, and in-memory `ast.parse()` all verified.
 
-### Unverified / Blocked Controls & Remaining Risks
-- **Unverified Live Kernel Enforcement (BLOCKED):** Because Docker Engine is not installed on the Windows host, live runtime enforcement of `network_mode="none"`, `mem_limit="128m"`, `pids_limit=64`, and the 10s container watchdog could not be executed against a real Linux kernel.
-- **Development JWT Fallback:** `backend/app/core/config.py` includes a default development `JWT_SECRET_KEY` fallback; production deployments must override `JWT_SECRET_KEY` via environment variables.
-- **Third-Party Student Dependencies:** Untrusted `requirements.txt` packages are not installed at runtime (by security design).
+### Remaining Limitations & Risks
+- **Shared Linux Kernel:** Docker containers share the WSL2 Linux kernel; production multi-tenant hosting should add gVisor (`runsc`), Kata Containers, or isolated VMs.
+- **Dev JWT Fallback:** `backend/app/core/config.py` includes a fallback dev `JWT_SECRET_KEY` (with a startup warning); non-local deployments must set `JWT_SECRET_KEY` in `.env`.
+- **No Dynamic `pip install`:** Student `requirements.txt` packages are not installed at runtime (by security design).
+- **Automated Chrome UI Click-Through Blocked:** Needs manual browser walkthrough or Chrome remote debugging enabled.
 
 ---
 
-## D. Bug Report & Fixes Implemented
+## D. Bug Report & Fixes Implemented (Days 20–21+)
 
 | Bug ID | Severity | Description & Root Cause | Fix Implemented | Regression Test |
 |---|---|---|---|---|
-| **BUG-01** | **High** | `DELETE /api/projects/{id}` deleted the DB record but left extracted files on disk at `project.storage_path`. | Updated `delete_project` in `backend/app/api/projects.py` to safely `shutil.rmtree` `storage_path` after verifying `is_relative_to(BASE_UPLOAD_DIR)`. | `test_day20_qa.py` Check `[06/08]` |
-| **BUG-02** | **Medium** | `inspect_and_extract_zip` in `backend/app/services/upload_service.py` checked ZIP header `entry.file_size` but copied streams with `shutil.copyfileobj` without counting actual decompressed bytes. | Replaced `shutil.copyfileobj` with a bounded 64 KB chunk loop enforcing `MAX_INDIVIDUAL_FILE_SIZE` (10 MB) and `MAX_UNCOMPRESSED_SIZE` (50 MB) on actual decompressed bytes. | `test_upload.py` (17/17) + `test_day20_qa.py` |
-| **BUG-03** | **Medium** | SQLite engine in `backend/app/db/session.py` did not enable `PRAGMA foreign_keys=ON` per connection. | Added `@event.listens_for(engine, "connect")` to execute `PRAGMA foreign_keys=ON` for SQLite connections. | `test_day20_qa.py` Check `[07/08]` |
-| **BUG-04** | **Low** | `ProjectDetailsPage.tsx` hung in loading state on non-numeric route IDs (`/projects/abc`), and `ExecutionDetailsPage.tsx` fired `/NaN` API calls. | Added `Number.isInteger(id) && id > 0` validation in both pages to show a clear error state and stop loading immediately. | `npx tsc --noEmit && npm run build` |
-| **BUG-05** | **Low** | `README.md` (header badge) and `DEVELOPMENT_PROGRESS.md` (roadmap summary table) had stale status labels from earlier days. | Updated documentation to reflect Day 20 status accurately. | Manual doc inspection |
+| **BUG-01** | **High** | `DELETE /api/projects/{id}` left extracted files on disk. | Safely `shutil.rmtree` `storage_path` inside `BASE_UPLOAD_DIR` in `backend/app/api/projects.py`. | `test_day20_qa.py` `[06/08]` |
+| **BUG-02** | **Medium** | `inspect_and_extract_zip` trusted ZIP header `file_size` during extraction. | Added bounded 64 KB chunk copy enforcing actual decompressed limits (`10 MB`/file, `50 MB` total). | `test_upload.py` (17/17) |
+| **BUG-03** | **Medium** | SQLite engine did not enable `PRAGMA foreign_keys=ON`. | Added SQLAlchemy `connect` event listener in `backend/app/db/session.py`. | `test_day20_qa.py` `[07/08]` |
+| **BUG-04** | **Low** | Invalid non-numeric route IDs caused spinner hang / `/NaN` calls. | Added `Number.isInteger(id) && id > 0` check in `ProjectDetailsPage.tsx` and `ExecutionDetailsPage.tsx`. | `tsc --noEmit && vite build` |
+| **BUG-05** | **Medium** | On Windows Docker Desktop, `docker.from_env()` missed `npipe:////./pipe/dockerDesktopLinuxEngine` when `DOCKER_HOST` was unset, and cached dead clients. | Added `desktop-linux` named pipe fallback and reconnect check in `backend/app/services/docker_manager.py`. | `test_live_docker.py` (8/8) & `test_live_e2e.py` (6/6) |
+| **BUG-06** | **Low** | `backend/app/core/config.py` did not read `.env` files. | Added `_load_dotenv_if_present()` and dev JWT fallback warning in `config.py`. | `test_docker.py` + startup |
+| **BUG-07** | **Low** | `TopNavbar.tsx` showed a hardcoded `"Connected to FastAPI"` badge. | Wired live `GET /api/health` check in `TopNavbar.tsx`. | `tsc --noEmit && vite build` |
 
 ---
 
-## E. Manual Verification Checklist
-
-1. **Start Backend:** `$env:PYTHONPATH = "backend"; & "backend\.venv\Scripts\uvicorn.exe" app.main:app --host 127.0.0.1 --port 8000`
-2. **Start Frontend:** `cd frontend; & "C:\Program Files\nodejs\npm.cmd" run dev -- --host 127.0.0.1 --port 5173`
-3. **Auth Flow:** Open `http://localhost:5173/register`, create an account, log in, refresh page (verify session persists), and check Settings -> Logout.
-4. **Project & Upload Flow:** On **My Projects**, create or upload a valid ZIP (`src/` + `tests/`), click **Analyze AST**, and inspect discovered files/candidates.
-5. **Execution & PDF Flow:** Click **Run Tests** (requires Docker Desktop running for live container execution; otherwise displays clean `infrastructure_error` banner), open **Execution Details**, and click **Download PDF**.
-6. **Search, Filter & Archive:** Filter projects by search/language/status, edit a project, archive a project (verify history remains), and permanently delete a test project.
-7. **Responsive Check:** Resize browser across `1440px`, `1280px`, `768px`, and `375px` to verify sidebar drawer and horizontal table scrolling.
-
----
-
-## F. Final Readiness Assessment
-
-| Feature / Subsystem | Status | Justification |
-|---|---|---|
-| **Authentication & JWT Security** | **VERIFIED** | 19 auth tests + expired JWT & cross-user tests passed. |
-| **Project CRUD, Search, Filter & Archive** | **VERIFIED** | 12 project management tests + disk cleanup regression passed. |
-| **Secure ZIP Upload & Validation** | **VERIFIED** | 17 upload security tests + bounded extraction fix verified. |
-| **Static Python AST Analysis** | **VERIFIED** | 29 AST unit + API integration tests passed. |
-| **Result Parser & History Persistence** | **VERIFIED** | 40 parser/history tests + FK cascade check passed. |
-| **Dashboard Analytics & Charts** | **VERIFIED** | 10 analytics aggregation tests + frontend build passed. |
-| **PDF Report Generation & Download** | **VERIFIED** | 12 PDF structure/content/authz tests + E2E check passed. |
-| **React Frontend UI & Responsiveness** | **PARTIALLY VERIFIED** | `tsc --noEmit`, `vite build`, and static code/table checks passed; interactive browser click-through was not run headless in this session. |
-| **Docker Sandbox Runtime Isolation** | **PARTIALLY VERIFIED / BLOCKED** | Configuration, volume guards, and mocked lifecycle are **VERIFIED** (42 tests); live Linux kernel cgroup/network/timeout execution is **BLOCKED** due to Docker Engine not being installed on the host. |
-
-**Conclusion:** TestPilot is **ready for its university project demonstration** for all application, database, API, security-config, analytics, and PDF reporting workflows. To demonstrate live container test execution during the final presentation, run the backend on a machine with **Docker Desktop / Docker Engine** installed and build `docker/runner/Dockerfile` (`docker build -t testpilot-runner:latest docker/runner`).
+## E. Final Readiness Assessment
+**Verdict: READY WITH KNOWN LIMITATIONS**  
+All 18 backend test suites (**268 / 268 tests**), including **14 live non-mocked Docker & E2E tests** against `testpilot-runner:latest` on Docker Engine `29.10.1`, passed with 0 failures and 0 skipped tests. Only automated Chrome DevTools click-through remains unverified due to Chrome remote debugging not being enabled on the host browser.

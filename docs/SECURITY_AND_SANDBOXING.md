@@ -28,16 +28,16 @@ TestPilot operates under a **Zero-Trust** model for all student-submitted code: 
 
 | Control | Configured Value | Verification Status |
 |---|---|---|
-| **Network Isolation** | `network_mode="none"` (validated immutable) | ✅ Config & Mock Verified / ⛔ Live Kernel **BLOCKED** |
-| **Memory Limit** | `mem_limit="128m"`, `memswap_limit="128m"` | ✅ Config & Mock Verified / ⛔ Live Kernel **BLOCKED** |
-| **CPU Limit** | `cpu_quota=50000`, `cpu_period=100000` (0.5 vCPU) | ✅ Config & Mock Verified / ⛔ Live Kernel **BLOCKED** |
-| **PID Limit** | `pids_limit=64` (blocks fork bombs) | ✅ Config & Mock Verified / ⛔ Live Kernel **BLOCKED** |
-| **Execution Timeout** | `10s` watchdog in `wait_for_completion()` | ✅ Mock Verified / ⛔ Live Kernel **BLOCKED** |
-| **Non-Root User** | `user="1000:1000"` (`sandboxuser` in Dockerfile) | ✅ Config & Dockerfile Verified / ⛔ Live Kernel **BLOCKED** |
-| **Privileges & Capabilities** | `privileged=False`, `cap_drop=["ALL"]`, `security_opt=["no-new-privileges"]` | ✅ Config & Mock Verified |
-| **Filesystem Immutability** | `read_only=True` root, `/tmp` mounted `rw,noexec,nosuid,size=64m`, project mounted `:ro` | ✅ Config & Mock Verified |
+| **Network Isolation** | `network_mode="none"` (validated immutable) | ✅ **Live Docker Verified** (`NET=BLOCKED:OSError`, `test_live_docker.py`) |
+| **Memory Limit** | `mem_limit="128m"`, `memswap_limit="128m"` | ✅ **Live HostConfig Verified** (`134217728` bytes) |
+| **CPU Limit** | `cpu_quota=50000`, `cpu_period=100000` (0.5 vCPU) | ✅ **Live HostConfig Verified** (`50000 / 100000`) |
+| **PID Limit** | `pids_limit=64` (blocks fork bombs) | ✅ **Live HostConfig Verified** (`64`) |
+| **Execution Timeout** | `10s` watchdog in `wait_for_completion()` | ✅ **Live Docker Verified** (`test_live_docker.py`, `test_live_e2e.py`) |
+| **Non-Root User** | `user="1000:1000"` (`sandboxuser` in Dockerfile) | ✅ **Live Docker Verified** (`UID=1000`) |
+| **Privileges & Capabilities** | `privileged=False`, `cap_drop=["ALL"]`, `security_opt=["no-new-privileges"]` | ✅ **Live HostConfig Verified** |
+| **Filesystem Immutability** | `read_only=True` root, `/tmp` mounted `rw,noexec,nosuid,size=64m`, project mounted `:ro` | ✅ **Live Docker Verified** (`RO=True`, `NOEXEC=True`) |
 | **Volume Mount Guards** | `_validate_volume_mounts()` blocks `docker.sock`, `.env`, `testpilot.db`, and non-`ro` mounts | ✅ Verified (`test_sandbox_security.py`) |
-| **Container & Workspace Cleanup** | `finally` block retries `remove_container(force=True)` and deletes temp workspace | ✅ Mock Verified (`test_execution.py`, `test_qa_verification.py`) |
+| **Container & Workspace Cleanup** | `finally` block retries `remove_container(force=True)` and deletes temp workspace | ✅ **Live Docker Verified** (`0` lingering containers) |
 
 ---
 
