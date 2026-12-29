@@ -1,15 +1,24 @@
-# TestPilot – Complete Startup Guide
-### How to run TestPilot on Windows 10
+# TestPilot – Complete Startup & Shutdown Guide
+### How to start, test, and shut down TestPilot on Windows
 
 **Project location:**
 
-`C:\Users\chanu\OneDrive\Desktop\new Testpilot`
+`C:\Users\chanu\Desktop\University of Vavuniya\3rd year 1st semester\TICT3153 Software Engineering\new Testpilot`
 
 **Technology stack:**
-- Frontend: React + TypeScript + Vite
-- Backend: Python + FastAPI
-- Database: SQLite
-- Test execution: Docker + Pytest
+- Frontend: React + TypeScript + Vite (`http://127.0.0.1:5173`)
+- Backend: Python (`3.11.9`) + FastAPI (`http://127.0.0.1:8000`)
+- Database: SQLite (`testpilot.db`)
+- Test execution: Docker + Pytest (`testpilot-runner:latest`)
+
+---
+
+## Startup Order at a Glance
+
+1. **Before starting:** Open **Docker Desktop** and wait until the engine is running (confirm `testpilot-runner:latest` exists).
+2. **Start app:** Run `.\start-testpilot.ps1` (recommended) **or** start Backend and Frontend manually (Parts 2–3).
+3. **Use app:** Open `http://127.0.0.1:5173/` in Chrome.
+4. **Shut down:** `Ctrl + C` in Frontend → `Ctrl + C` in Backend → close both windows → Quit **Docker Desktop** from the system tray.
 
 ---
 
@@ -36,7 +45,7 @@ Look for:
 
 ```text
 Server:
- Server Version: 29.10.1
+ Server Version: 29.10.2
  Operating System: Docker Desktop
  OSType: linux
 ```
@@ -67,10 +76,10 @@ Execute:
 docker run --rm testpilot-runner:latest python --version
 ```
 
-Expected output:
+Expected output (Python 3.11.x):
 
 ```text
-Python 3.11.18
+Python 3.11.x
 ```
 
 **Important:** You only need to build the Docker image again if its Dockerfile or runner dependencies have changed.
@@ -81,12 +90,19 @@ Python 3.11.18
 
 The backend handles authentication, database operations, project uploads, Docker execution and PDF reports.
 
+> **Shortcut:** Instead of Parts 2 and 3 separately, you can launch both servers at once from the project root:
+> ```powershell
+> cd "C:\Users\chanu\Desktop\University of Vavuniya\3rd year 1st semester\TICT3153 Software Engineering\new Testpilot"
+> .\start-testpilot.ps1
+> ```
+> *(If PowerShell blocks `npm` inside that script, use the manual commands below with `npm.cmd`.)*
+
 ### Step 1. Open a NEW PowerShell window
 
 Navigate to your project root:
 
 ```powershell
-cd "C:\Users\chanu\OneDrive\Desktop\new Testpilot"
+cd "C:\Users\chanu\Desktop\University of Vavuniya\3rd year 1st semester\TICT3153 Software Engineering\new Testpilot"
 ```
 
 ### Step 2. Set the Python module path
@@ -125,7 +141,7 @@ The frontend is the website you interact with through Chrome.
 Navigate to the frontend folder:
 
 ```powershell
-cd "C:\Users\chanu\OneDrive\Desktop\new Testpilot\frontend"
+cd "C:\Users\chanu\Desktop\University of Vavuniya\3rd year 1st semester\TICT3153 Software Engineering\new Testpilot\frontend"
 ```
 
 ### Step 2. Start Vite
@@ -209,50 +225,50 @@ Once everything is running:
 9. Open Execution History.
 10. Download the PDF report.
 
-### Expected demo-calculator results
+### Sample projects to upload
 
-**Passing project:**
-- 5 passed
-- 0 failed
-
-**Failing project:**
-- 4 passed
-- 1 failed
-- Expected failing test: `test_subtract`
+- **`demo-calculator/demo-calculator-passing.zip`:** `5` passed, `0` failed
+- **`demo-calculator/demo-calculator-failing.zip`:** `4` passed, `1` failed (`test_subtract`)
+- **`demo-showcase/student-gradebook-showcase.zip`:** Student gradebook showcase sample
 
 These are the expected results from your existing demonstration projects.
 
 ---
 
-# PART 6 – How to Stop TestPilot
+# PART 6 – How to Shut Down TestPilot
 
-When you finish working:
+When you finish working, shut everything down in this order:
 
 ### Step 1. Stop the frontend
 
-Go to the PowerShell window running Vite.
+Go to the PowerShell window running Vite and press:
 
-Press:
-
-`Ctrl + C`
+`Ctrl + C` *(press `Y` and Enter if prompted)*
 
 ### Step 2. Stop the backend
 
-Go to the PowerShell window running FastAPI.
-
-Press:
+Go to the PowerShell window running FastAPI and press:
 
 `Ctrl + C`
 
-### Step 3. Stop Docker Desktop (optional)
+SQLite automatically saves committed data to `testpilot.db`.
 
-You can leave Docker Desktop running if you plan to use TestPilot again soon.
+### Step 3. Close both PowerShell windows
 
-Otherwise, close Docker Desktop using its system tray menu.
+### Step 4. Check for leftover containers (optional)
 
-**Important:** Do not delete your database or Docker runner image when shutting down.
+TestPilot removes its runner containers automatically after every run. To double-check:
 
-Your existing SQLite database contains your application data.
+```powershell
+docker ps -a
+```
+
+### Step 5. Stop Docker Desktop (saves RAM/CPU)
+
+Right-click the **Docker whale icon** in the Windows system tray (bottom-right) → **Quit Docker Desktop**.
+*(You can leave it running if you plan to use TestPilot again soon.)*
+
+**Important:** Do not delete `testpilot.db` or the `testpilot-runner:latest` Docker image when shutting down. Your SQLite database holds all your users, projects, and execution history.
 
 ---
 
@@ -283,7 +299,7 @@ docker info
 Make sure you are inside the project root:
 
 ```powershell
-cd "C:\Users\chanu\OneDrive\Desktop\new Testpilot"
+cd "C:\Users\chanu\Desktop\University of Vavuniya\3rd year 1st semester\TICT3153 Software Engineering\new Testpilot"
 ```
 
 Then execute the backend startup commands again.
@@ -329,41 +345,53 @@ docker images
 If `testpilot-runner:latest` is missing, rebuild it from the project root:
 
 ```powershell
-cd "C:\Users\chanu\OneDrive\Desktop\new Testpilot"
+cd "C:\Users\chanu\Desktop\University of Vavuniya\3rd year 1st semester\TICT3153 Software Engineering\new Testpilot"
 
 docker build -t testpilot-runner:latest .\docker\runner
 ```
 
+### Problem 7: `backend\.venv` says "No Python at ..."
+
+This happens if the project folder was moved from another PC or Python version. Rebuild `backend\.venv`:
+
+```powershell
+cd "C:\Users\chanu\Desktop\University of Vavuniya\3rd year 1st semester\TICT3153 Software Engineering\new Testpilot"
+Remove-Item -Recurse -Force backend\.venv
+python -m venv backend\.venv
+& ".\backend\.venv\Scripts\python.exe" -m pip install -r backend\requirements.txt
+```
+
 ---
 
-# QUICK START – Commands to Remember
+# QUICK START & QUICK SHUTDOWN – Commands to Remember
 
-Whenever you want to run TestPilot, follow these steps.
+### Quick Start
 
-### 1. Start Docker Desktop
+1. **Open Docker Desktop** and wait until the engine is running.
+2. **Option A (one command):**
+   ```powershell
+   cd "C:\Users\chanu\Desktop\University of Vavuniya\3rd year 1st semester\TICT3153 Software Engineering\new Testpilot"
+   .\start-testpilot.ps1
+   ```
+3. **Option B (two terminals):**
+   - **Terminal 1 – Backend:**
+     ```powershell
+     cd "C:\Users\chanu\Desktop\University of Vavuniya\3rd year 1st semester\TICT3153 Software Engineering\new Testpilot"
+     $env:PYTHONPATH = "backend"
+     & ".\backend\.venv\Scripts\uvicorn.exe" app.main:app --host 127.0.0.1 --port 8000
+     ```
+   - **Terminal 2 – Frontend:**
+     ```powershell
+     cd "C:\Users\chanu\Desktop\University of Vavuniya\3rd year 1st semester\TICT3153 Software Engineering\new Testpilot\frontend"
+     npm.cmd run dev -- --host 127.0.0.1 --port 5173
+     ```
+4. **Open Chrome:** http://127.0.0.1:5173/
 
-Open Docker Desktop and wait for the engine to start.
+### Quick Shutdown
 
-### 2. Terminal 1 – Backend
+1. Frontend PowerShell window → **`Ctrl + C`**
+2. Backend PowerShell window → **`Ctrl + C`**
+3. Close both PowerShell windows
+4. System tray → right-click **Docker whale icon** → **Quit Docker Desktop**
 
-```powershell
-cd "C:\Users\chanu\OneDrive\Desktop\new Testpilot"
-
-$env:PYTHONPATH = "backend"
-
-& ".\backend\.venv\Scripts\uvicorn.exe" app.main:app --host 127.0.0.1 --port 8000
-```
-
-### 3. Terminal 2 – Frontend
-
-```powershell
-cd "C:\Users\chanu\OneDrive\Desktop\new Testpilot\frontend"
-
-npm.cmd run dev -- --host 127.0.0.1
-```
-
-### 4. Open Chrome
-
-http://127.0.0.1:5173/
-
-**That's it! TestPilot is ready to use.**
+**That's it! Never delete `testpilot.db` or `testpilot-runner:latest`.**
