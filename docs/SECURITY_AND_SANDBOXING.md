@@ -51,6 +51,6 @@ TestPilot operates under a **Zero-Trust** model for all student-submitted code: 
 ---
 
 ## 5. Remaining Security Limitations
-1. **Live Docker Kernel Checks Blocked on Host:** Docker Engine is not installed on the current Windows host, so live kernel enforcement has not been executed here.
+1. **No Dedicated OOM / Fork-Bomb Stress Probes:** Live Docker controls (`UID 1000`, `network_mode="none"`, `read_only=True`, `noexec /tmp`, `10s` timeout, and cleanup) are actively verified on Docker Desktop `29.10.1` (WSL2); memory (`128m`) and PID (`64`) limits are verified via live container `HostConfig` inspection rather than active OOM (`exit_code=137`) or fork-bomb stress tests.
 2. **Default Dev JWT Secret:** `config.py` contains a fallback `JWT_SECRET_KEY` for local development; production deployments must set a strong random `JWT_SECRET_KEY`.
 3. **Container vs. VM Boundary:** Docker containers share the host Linux kernel; production multi-tenant hosting should use gVisor (`runsc`), Kata Containers, or isolated VMs.

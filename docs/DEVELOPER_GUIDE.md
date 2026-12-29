@@ -13,9 +13,10 @@ new Testpilot/
 │   │   ├── services/    # upload_service, project_analyzer, docker_manager, execution_service, result_parser, report_service
 │   │   └── main.py      # FastAPI app initialization & safe SQLite migrations
 │   ├── test_fixtures/   # 12 controlled harmless test fixtures
-│   ├── test_*.py        # 16 automated backend test suites
+│   ├── test_*.py        # 18 automated backend test suites (16 unit/API/mocked + 2 live Docker)
 │   └── requirements.txt
 ├── demo-calculator/     # Safe ICT Expo demonstration projects (passing & failing)
+├── demo-showcase/       # Student gradebook showcase sample project & ZIP
 ├── docker/runner/       # Dockerfile for testpilot-runner:latest
 ├── docs/                # Architecture, DB, API, Security, QA, User, Developer, & Expo docs
 ├── frontend/
@@ -69,7 +70,7 @@ docker build -t testpilot-runner:latest docker/runner
 
 ## 5. Running Tests
 ```powershell
-# Backend (all 16 suites)
+# Backend — 16 unit, integration, API, security & mocked-SDK suites (254 tests; no Docker needed)
 $env:PYTHONPATH = "backend"
 $suites = @(
   "test_api.py", "test_database.py", "test_auth.py", "test_upload.py",
@@ -79,6 +80,10 @@ $suites = @(
   "test_pdf_reports.py", "test_project_management.py", "test_day20_qa.py"
 )
 foreach ($s in $suites) { & "backend\.venv\Scripts\python.exe" "backend\$s" }
+
+# Backend — 2 live non-mocked Docker & E2E suites (14 tests; requires Docker Desktop + testpilot-runner:latest)
+& "backend\.venv\Scripts\python.exe" "backend\test_live_docker.py"
+& "backend\.venv\Scripts\python.exe" "backend\test_live_e2e.py"
 
 # Frontend
 cd frontend

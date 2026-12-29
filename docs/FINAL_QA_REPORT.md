@@ -14,7 +14,8 @@
 | **Passed Tests (Unit, Integration, API, Security, Mocked SDK)** | **254** | Across 16 suites (`test_api.py` through `test_day20_qa.py`) |
 | **Failed Tests** | **0** | 0 failures after all fixes |
 | **Skipped Tests** | **0** | No tests were skipped or disabled |
-| **Blocked Checks** | **1** | Automated Chrome DevTools click-through (`DevToolsActivePort` not enabled on host Chrome) |
+| **Manual Browser Testing** | **PASS (User Verified)** | End-to-end UI testing completed manually in browser with no errors found |
+| **Automated Browser Testing** | **PASS (Partial)** | Chrome DevTools verified Login, Register, Dashboard, Project CRUD, Executions, Reports (empty state), and Settings (`104/104` HTTP `200`/`201`, `0` console errors/warnings); `.zip` upload & live PDF click blocked by MCP workspace-root policy |
 | **Frontend Typecheck & Production Build** | **PASS** | `npx tsc --noEmit` (0 errors) + `vite build` clean; live `127.0.0.1:5173` & `127.0.0.1:8000` probed `HTTP 200` |
 
 > **Strict Evidence Distinction:**  
@@ -46,7 +47,8 @@
 | **Project Management, Search & Archive** | `test_project_management.py` | 12 | ✅ 12/12 Passed |
 | **Day 20 E2E, Security, DB & Perf** | `test_day20_qa.py` | 8 | ✅ 8/8 Passed |
 | **Frontend Build & Live HTTP Probe** | `tsc --noEmit`, `vite build`, live `8000`/`5173` probes | — | ✅ Verified |
-| **Headless Chrome DevTools Automation** | `browser` subagent | — | ⛔ **BLOCKED** (`DevToolsActivePort` missing) |
+| **Manual Browser Walkthrough** | User manual UI testing | — | ✅ Verified (no errors found) |
+| **Automated Chrome DevTools Check** | `browser` subagent | — | ✅ Verified (`104/104` `200`/`201`, `0` errors; `.zip` upload blocked by MCP policy) |
 
 ---
 
@@ -66,7 +68,8 @@
 - **Shared Linux Kernel:** Docker containers share the WSL2 Linux kernel; production multi-tenant hosting should add gVisor (`runsc`), Kata Containers, or isolated VMs.
 - **Dev JWT Fallback:** `backend/app/core/config.py` includes a fallback dev `JWT_SECRET_KEY` (with a startup warning); non-local deployments must set `JWT_SECRET_KEY` in `.env`.
 - **No Dynamic `pip install`:** Student `requirements.txt` packages are not installed at runtime (by security design).
-- **Automated Chrome UI Click-Through Blocked:** Needs manual browser walkthrough or Chrome remote debugging enabled.
+- **No Dedicated OOM / Fork-Bomb Stress Probes:** Memory (`128m`) and PID (`64`) limits were verified via live container `HostConfig` inspection rather than active stress-kill runs.
+- **Automated Chrome ZIP Upload Not Run:** Manual browser walkthrough passed with no errors, and automated Chrome DevTools verified `104/104` requests (`0` console errors/warnings) across auth, Dashboard, Project CRUD, Executions, Reports (empty state), and Settings; MCP `upload_file` was denied by workspace-root policy (live ZIP→Docker→PDF verified via `test_live_e2e.py`).
 
 ---
 
@@ -86,4 +89,4 @@
 
 ## E. Final Readiness Assessment
 **Verdict: READY WITH KNOWN LIMITATIONS**  
-All 18 backend test suites (**268 / 268 tests**), including **14 live non-mocked Docker & E2E tests** against `testpilot-runner:latest` on Docker Engine `29.10.1`, passed with 0 failures and 0 skipped tests. Only automated Chrome DevTools click-through remains unverified due to Chrome remote debugging not being enabled on the host browser.
+All 18 backend test suites (**268 / 268 tests**), including **14 live non-mocked Docker & E2E tests** against `testpilot-runner:latest` on Docker Engine (`29.10.2`), passed with 0 failures and 0 skipped tests. Manual end-to-end browser testing passed with no errors, and automated Chrome DevTools verification passed (`104/104` HTTP `200`/`201`, `0` console errors/warnings; only MCP `.zip` file upload was denied by workspace-root policy).

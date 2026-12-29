@@ -39,7 +39,7 @@ Press `Ctrl + C` in both terminals. SQLite automatically flushes committed trans
 | **Frontend does not start** | Missing `node_modules` or wrong directory | `cd frontend; npm install; npm run dev -- --host 127.0.0.1 --port 5173`. |
 | **Port already in use (`8000` or `5173`)** | Previous server still running | Find PID with `netstat -ano | Select-String ":8000"` and stop it (`Stop-Process -Id <PID>`). |
 | **Database error / locked** | Concurrent write or invalid `DATABASE_URL` | Verify `DATABASE_URL` points to `sqlite:///./testpilot.db` and no external DB browser holds an exclusive lock. |
-| **Docker Desktop is not running** | Docker daemon offline or not installed | Start Docker Desktop; if unavailable on demo machine, use recorded/mocked fallback (`test_day20_qa.py`) and state this clearly. |
+| **Docker Desktop is not running** | Docker daemon offline or not started | Start Docker Desktop (and confirm `testpilot-runner:latest` exists); if unavailable on another demo machine, use recorded/mocked fallback (`test_day20_qa.py`) and state this clearly. |
 | **Docker runner image is missing (`image_missing`)** | `testpilot-runner:latest` not built | Run `docker build -t testpilot-runner:latest docker/runner` from repo root. |
 | **Login failure (`401 Unauthorized`)** | Wrong password or expired 60-min JWT | Verify credentials or register a fresh demo account; re-login to refresh JWT. |
 | **Upload rejection (`400` / `413`)** | Not a `.zip`, > 10 MB, or Zip Slip/symlink | Ensure file is `.zip` <= 10 MB created normally without symlinks. |

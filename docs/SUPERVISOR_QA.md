@@ -61,10 +61,10 @@
     `report_service.py` uses **ReportLab** (`SimpleDocTemplate` + `BytesIO`) to build the PDF in memory from SQLite records and streams it with `Content-Type: application/pdf`.
 
 21. **How did you test TestPilot itself?**  
-    With 16 automated Python test suites (`254/254` tests passing) covering unit, integration, API, DB cascade, security, and E2E flows, plus `tsc --noEmit` and `vite build` on the frontend.
+    With 18 automated Python test suites (`268/268` tests passing: `254` unit/integration/API/security/mocked + `14` live non-mocked Docker tests on Docker Desktop `29.10.1`), `tsc --noEmit` and `vite build` on the frontend, and a manual end-to-end browser walkthrough with no errors found.
 
 22. **What are the main limitations?**  
-    Python-only support, no dynamic `pip install` of student `requirements.txt`, Docker Engine required for live runs (currently blocked on this Windows host), and single-node SQLite concurrency.
+    Python-only support, no dynamic `pip install` of student `requirements.txt`, Docker Engine required for live runs (verified on Docker Desktop `29.10.1` / WSL2), shared Linux kernel (production should use gVisor/Kata/VMs), and single-node SQLite concurrency.
 
 23. **Why does TestPilot currently support only Python?**  
     Focusing on Python + Pytest allowed deep, reliable implementation of AST static analysis, structured JSON parsing, and a minimal runner image within the 21-day timeline.

@@ -11,7 +11,7 @@ Functional requirements describe the specific behavior, services, and features t
 ### 👤 Module 1: User Management & Authentication
 - **FR-01: User Registration**
   - The system shall allow new users to register an account using an email address, username, and password.
-  - Passwords must be hashed using a cryptographically secure hashing algorithm (e.g., `bcrypt`) before storage in the database.
+  - Passwords must be hashed using a cryptographically secure hashing algorithm (`Argon2id`) before storage in the database.
   - The system shall prevent duplicate registrations with identical usernames or emails.
 
 - **FR-02: User Authentication & Session Management**
@@ -22,15 +22,14 @@ Functional requirements describe the specific behavior, services, and features t
 ### 📦 Module 2: Project Upload & Validation
 - **FR-03: Project Upload Handler**
   - The system shall provide an endpoint and UI interface allowing authenticated users to upload their code as a `.zip` archive.
-  - The upload handler shall enforce a maximum file size limit (e.g., 15 MB) to prevent denial-of-service (DoS) storage exhaustion.
+  - The upload handler shall enforce a maximum file size limit (`10 MB` compressed) to prevent denial-of-service (DoS) storage exhaustion.
   - Uploaded files shall be assigned a unique Universally Unique Identifier (UUID) and stored in a designated, segregated working directory.
 
 - **FR-04: Archive Structure Validation**
   - The system shall automatically inspect the contents of the uploaded `.zip` archive before extraction.
   - The system shall enforce the standardized project structure:
-    - Root or nested project directory must contain `src/` and `tests/`.
-    - Must contain `requirements.txt`.
-    - Must contain `README.md`.
+    - Root or single top-level wrapper directory must contain `src/` (with `.py` files) and `tests/` (with `test_*.py` or `*_test.py` files).
+    - `requirements.txt` and `README.md` are optional (if present, `requirements.txt` is inspected statically without running `pip`).
   - The system shall reject invalid archives with descriptive error messages (e.g., *"Missing required directory: tests/"*).
   - The system shall protect against "Zip Slip" vulnerabilities (preventing paths starting with `../` from escaping the extraction directory).
 
@@ -88,11 +87,12 @@ Non-functional requirements specify the quality attributes, constraints, and sec
   - Sandbox containers MUST have network access disabled (`--network none`). Uploaded code cannot communicate with external servers, databases, or local host services.
 - **NFR-03: Resource Throttling**
   - Container resources MUST be strictly capped:
-    - Maximum Memory: 256 MB per container.
-    - Maximum CPU: 0.5 vCPU share.
+    - Maximum Memory: `128 MB` (`128 MB` memory+swap) per container.
+    - Maximum CPU: `0.5 vCPU` share (`cpu_quota=50000`, `cpu_period=100000`).
+    - Maximum Processes: `64` PIDs (`pids_limit=64`).
   - Containers exceeding limits shall be killed immediately by the Docker daemon (OOM killer).
 - **NFR-04: Strict Execution Timeouts**
-  - Any test run exceeding 30 seconds MUST be aborted automatically to prevent infinite loops (`while True:`) or denial-of-service attempts.
+  - Any test run exceeding `10 seconds` MUST be aborted automatically to prevent infinite loops (`while True:`) or denial-of-service attempts.
 - **NFR-05: Non-Root Execution**
   - Test processes inside the container MUST run under an unprivileged user (e.g., `UID 1000: sandboxuser`), not `root`.
 - **NFR-06: Host Resource Protection & Cleanup**

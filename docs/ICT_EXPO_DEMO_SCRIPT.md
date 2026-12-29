@@ -5,7 +5,7 @@
 2. Start React frontend (`cd frontend; npm run dev -- --host 127.0.0.1 --port 5173`).
 3. Verify `GET http://127.0.0.1:8000/api/health` returns `healthy`.
 4. Have `demo-calculator/demo-calculator-passing.zip` and `demo-calculator/demo-calculator-failing.zip` ready on Desktop or in `demo-calculator/`.
-5. **Docker Status Note:** If presenting on a machine *with* Docker Desktop running, confirm `GET http://127.0.0.1:8000/api/docker/health` reports `operational`. If presenting on the current Windows host *without* Docker Desktop, use the **Fallback Plan** noted at Steps 5–6 (never pretend mocked results are live Docker execution).
+5. **Docker Status Note:** Confirm Docker Desktop is running and `GET http://127.0.0.1:8000/api/docker/health` reports `operational` (verified on Docker Desktop `29.10.1` / WSL2). If presenting on a different laptop *without* Docker Desktop, use the **Fallback Plan** noted at Steps 5–6 (never pretend mocked results are live Docker execution).
 
 ---
 
@@ -36,7 +36,7 @@
 ### 4:00–5:30 | Execute Passing Tests
 - **Click/Show:** Click **Run Tests** on `demo-calculator-passing`.
 - **What Happens (Docker-enabled host):** Navigates to **Execution Details** showing `completed`, `5/5` passed, duration, and per-test table.
-- **Fallback (Host without Docker Desktop):** TestPilot safely displays `infrastructure_error` ("Docker daemon is not running") instead of running untrusted code on the host. Open a **pre-recorded** execution or run `backend\test_day20_qa.py` in terminal, **explicitly stating to the evaluator**: *"Docker Desktop is not installed on this demo laptop, so this recorded/mocked run demonstrates the exact parser, database, and UI pipeline while live container isolation is verified on a Docker-enabled host."*
+- **Fallback (Different machine without Docker Desktop):** TestPilot safely displays `infrastructure_error` ("Docker daemon is not running") instead of running untrusted code on the host. Open a **pre-recorded** execution or run `backend\test_day20_qa.py` in terminal, **explicitly stating to the evaluator**: *"Docker Desktop is not running on this demo laptop, so this recorded/mocked run demonstrates the exact parser, database, and UI pipeline while live container isolation is verified on a Docker-enabled host."*
 
 ### 5:30–6:30 | Demonstrate Failing Tests
 - **Click/Show:** Upload `demo-calculator/demo-calculator-failing.zip` -> **Analyze** -> **Run Tests** -> expand `test_subtract` on **Execution Details**.

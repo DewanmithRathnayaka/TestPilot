@@ -99,16 +99,16 @@ For production environments beyond university assignments, platforms running unt
 
 | Security Control | Implementation Location | Verification Method | Status |
 |---|---|---|---|
-| **Non-root container user** | `docker/runner/Dockerfile`, `docker_config.py` | Automated test `test_sandbox_security.py` | ✅ Verified (Mock + Config) |
-| **Network mode 'none'** | `docker_config.py`, `docker_manager.py` | Automated test `test_sandbox_security.py` | ✅ Verified (Mock + Config) |
-| **Privileged mode disabled** | `docker_config.py`, `docker_manager.py` | Automated test `test_sandbox_security.py` | ✅ Verified (Mock + Config) |
-| **Capability dropping (ALL)** | `docker_config.py`, `docker_manager.py` | Automated test `test_sandbox_security.py` | ✅ Verified (Mock + Config) |
-| **no-new-privileges active** | `docker_config.py`, `docker_manager.py` | Automated test `test_sandbox_security.py` | ✅ Verified (Mock + Config) |
-| **Read-only root filesystem** | `docker_config.py`, `docker_manager.py` | Automated test `test_sandbox_security.py` | ✅ Verified (Mock + Config) |
-| **Memory cap (128 MB)** | `docker_config.py`, `docker_manager.py` | Automated test `test_sandbox_security.py` | ✅ Verified (Mock + Config) |
-| **CPU quota (0.5 core)** | `docker_config.py`, `docker_manager.py` | Automated test `test_sandbox_security.py` | ✅ Verified (Mock + Config) |
-| **PID limit (64 processes)** | `docker_config.py`, `docker_manager.py` | Automated test `test_sandbox_security.py` | ✅ Verified (Mock + Config) |
-| **Execution watchdog (10s)** | `docker_manager.py` | Automated test `test_docker.py` (Test 12) | ✅ Verified (Mock) |
+| **Non-root container user** | `docker/runner/Dockerfile`, `docker_config.py` | `test_sandbox_security.py` + `test_live_docker.py` | ✅ Verified (Config + Live `UID=1000`) |
+| **Network mode 'none'** | `docker_config.py`, `docker_manager.py` | `test_sandbox_security.py` + `test_live_docker.py` | ✅ Verified (Config + Live `NET=BLOCKED:OSError`) |
+| **Privileged mode disabled** | `docker_config.py`, `docker_manager.py` | `test_sandbox_security.py` + live `HostConfig` inspect | ✅ Verified (Config + Live `HostConfig`) |
+| **Capability dropping (ALL)** | `docker_config.py`, `docker_manager.py` | `test_sandbox_security.py` + live `HostConfig` inspect | ✅ Verified (Config + Live `HostConfig`) |
+| **no-new-privileges active** | `docker_config.py`, `docker_manager.py` | `test_sandbox_security.py` + live `HostConfig` inspect | ✅ Verified (Config + Live `HostConfig`) |
+| **Read-only root filesystem** | `docker_config.py`, `docker_manager.py` | `test_sandbox_security.py` + `test_live_docker.py` | ✅ Verified (Config + Live `RO=True`, `NOEXEC=True`) |
+| **Memory cap (128 MB)** | `docker_config.py`, `docker_manager.py` | `test_sandbox_security.py` + live `HostConfig` inspect | ✅ Verified (Config + Live `HostConfig`; no OOM stress run) |
+| **CPU quota (0.5 core)** | `docker_config.py`, `docker_manager.py` | `test_sandbox_security.py` + live `HostConfig` inspect | ✅ Verified (Config + Live `HostConfig`) |
+| **PID limit (64 processes)** | `docker_config.py`, `docker_manager.py` | `test_sandbox_security.py` + live `HostConfig` inspect | ✅ Verified (Config + Live `HostConfig`; no fork stress run) |
+| **Execution watchdog (10s)** | `docker_manager.py` | `test_docker.py` + `test_live_docker.py` + `test_live_e2e.py` | ✅ Verified (Mock + Live timeout) |
 | **Docker socket block** | `docker_manager.py` (`_validate_volume_mounts`) | Automated test `test_sandbox_security.py` | ✅ Verified |
 | **Sensitive file mount block** | `docker_manager.py` (`_validate_volume_mounts`) | Automated test `test_sandbox_security.py` | ✅ Verified |
 | **Read-only workspace block** | `docker_manager.py` (`_validate_volume_mounts`) | Automated test `test_sandbox_security.py` | ✅ Verified |
@@ -128,4 +128,4 @@ For production environments beyond university assignments, platforms running unt
 | **Execution history ownership** | `projects.py` (`GET /executions` 403 Forbidden) | Automated test `test_result_processing.py` (Test 19) & `test_execution_history.py` (Test 12) | ✅ Verified |
 | **Cross-project execution isolation** | `projects.py` (`GET /executions/{exec_id}` 404) | Automated test `test_execution_history.py` (Test 13) | ✅ Verified |
 | **Container cleanup retry** | `execution_service.py` (`finally` block) | Automated test `test_qa_verification.py` (Test 11) | ✅ Verified (Mock) |
-| **Live cgroup enforcement** | Linux kernel cgroup controller | Requires active Linux Docker daemon | ❌ Blocked (Docker not installed on host) |
+| **Live cgroup & container enforcement** | Docker Desktop `29.10.1` (`desktop-linux` WSL2) | `test_live_docker.py` (8/8) + `test_live_e2e.py` (6/6) + `HostConfig` inspect | ✅ Verified (`UID=1000`, `NET=BLOCKED`, `RO=True`, `NOEXEC=True`, timeout, cleanup; active OOM/fork stress probes not run) |

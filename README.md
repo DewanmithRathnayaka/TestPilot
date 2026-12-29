@@ -84,7 +84,7 @@ TestPilot treats all uploaded student code as **untrusted**:
 - Static analysis uses `ast.parse()` in memory without importing modules.
 - Docker containers enforce `network_mode="none"`, `mem_limit="128m"`, `memswap_limit="128m"`, `cpu_quota=50000`, `pids_limit=64`, `user="1000:1000"`, `read_only=True`, `cap_drop=["ALL"]`, `security_opt=["no-new-privileges"]`, `/tmp` `noexec,nosuid`, and a `10s` timeout.
 
-See [SECURITY_AND_SANDBOXING.md](docs/SECURITY_AND_SANDBOXING.md) for verified controls vs. host-blocked runtime checks.
+See [SECURITY_AND_SANDBOXING.md](docs/SECURITY_AND_SANDBOXING.md) for verified live Docker and backend security controls.
 
 ---
 
@@ -176,10 +176,11 @@ You can verify availability via `GET /api/docker/health`.
 
 ## 17. How to Run the Automated Tests
 
-### Backend Automated Test Suites (16 suites, 254 tests)
+### Backend Automated Test Suites (18 suites, 268 tests)
 Run from the repository root in Windows PowerShell:
 ```powershell
 $env:PYTHONPATH = "backend"
+# 16 unit, integration, API, security & mocked-SDK suites (254 tests — no Docker required)
 $suites = @(
   "test_api.py", "test_database.py", "test_auth.py", "test_upload.py",
   "test_analysis.py", "test_docker.py", "test_sandbox_security.py",
@@ -190,6 +191,10 @@ $suites = @(
 foreach ($s in $suites) {
   & "backend\.venv\Scripts\python.exe" "backend\$s"
 }
+
+# 2 live non-mocked Docker & E2E suites (14 tests — requires Docker Desktop + testpilot-runner:latest)
+& "backend\.venv\Scripts\python.exe" "backend\test_live_docker.py"
+& "backend\.venv\Scripts\python.exe" "backend\test_live_e2e.py"
 ```
 
 ### Frontend Typecheck & Production Build
@@ -202,7 +207,8 @@ npm run build
 ---
 
 ## 18. Known Limitations
-- **Docker Engine Not Installed on Current Host:** Live Docker container execution (`QA-10`, `QA-11`, `QA-12`) is **BLOCKED** on the current Windows development machine and has only been verified with mocked Docker SDK tests.
+- **Docker Engine Required for Live Execution:** Live Docker execution has been verified on Docker Desktop `29.10.1` (`desktop-linux` WSL2 backend) with `testpilot-runner:latest` (`268/268` backend tests passing, including `14` live non-mocked Docker tests). On machines without Docker Desktop running, test execution safely returns `infrastructure_error` instead of running code on the host.
+- **No Dedicated OOM / Fork-Bomb Stress Probes:** Memory (`128m`) and PID (`64`) ceilings are verified via live container `HostConfig` inspection rather than active OOM (`exit_code=137`) or fork-bomb stress tests.
 - **Python Only:** Currently supports Python projects with Pytest (`test_*.py` / `*_test.py`).
 - **No Runtime `pip install`:** Third-party packages in student `requirements.txt` are not installed inside the sandbox; only Python 3.11 standard library, `pytest==8.1.1`, and `pytest-json-report==1.5.0` are pre-installed.
 - **Synchronous Test Trigger:** `POST /api/projects/{id}/run-tests` waits for the 10s-capped run to complete rather than using an external background job queue.

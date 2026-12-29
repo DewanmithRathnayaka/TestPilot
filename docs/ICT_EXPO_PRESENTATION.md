@@ -79,12 +79,11 @@
 ## Slide 9: Testing Results & Demonstration
 - **Title:** Quality Assurance & Verification Results
 - **Bullets:**
-  - **254 / 254** backend automated tests passed across 16 suites (`0` failed, `0` skipped).
-  - Frontend `tsc --noEmit` & `vite build` passed cleanly.
-  - **3** live Docker kernel tests marked **BLOCKED** (Docker Engine not installed on dev host).
-  - Live demo: `demo-calculator` passing & failing scenarios + PDF export.
+  - **268 / 268** backend automated tests passed across 18 suites (`254` unit/API/mocked + `14` live non-mocked Docker tests; `0` failed, `0` skipped).
+  - Frontend `tsc --noEmit` & `vite build` passed cleanly, plus manual browser walkthrough completed with no errors.
+  - Live Docker verified on Docker Desktop `29.10.1` (WSL2): `demo-calculator` passing (`5/5`), failing (`4/5`), `10s` timeout, and PDF export.
 - **Visual:** Test summary table + PDF report preview.
-- **Speaker Notes:** Be transparent about mocked Docker tests vs. live Docker host requirements—evaluators respect engineering honesty.
+- **Speaker Notes:** Clearly distinguish mocked SDK error-branch tests from the 14 live non-mocked Docker tests and note that memory/PID ceilings were verified via live `HostConfig` inspection rather than active OOM/fork-bomb stress tests.
 
 ## Slide 10: Limitations, Future Work & Conclusion
 - **Title:** Limitations, Future Enhancements & Conclusion

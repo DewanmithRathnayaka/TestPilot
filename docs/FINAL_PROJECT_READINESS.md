@@ -20,7 +20,7 @@
 | **Execution history** | **VERIFIED** | SQLite `PRAGMA foreign_keys=ON`, pagination, search/filter/sort, `403` isolation (`test_execution_history.py` 20/20). |
 | **Dashboard analytics** | **VERIFIED** | SQLite aggregations (`7d`/`30d`/`all`), success rate, trend/distribution charts (`test_dashboard_analytics.py` 10/10). |
 | **PDF reporting** | **VERIFIED (LIVE)** | ReportLab in-memory PDFs verified on live Docker pass & fail runs (`test_pdf_reports.py` 12/12, `test_live_e2e.py`). |
-| **Frontend integration** | **PARTIALLY VERIFIED** | Connected to live FastAPI (`test_api_integration.py` 14/14), `tsc --noEmit` (`0` errors), `vite build` clean, live Vite (`5173`) & FastAPI (`8000`) probed `HTTP 200`; automated Chrome DevTools click-through blocked by Chrome `DevToolsActivePort` not enabled. |
+| **Frontend integration** | **VERIFIED** | Connected to live FastAPI (`test_api_integration.py` 14/14), `tsc --noEmit` (`0` errors), `vite build` clean, manual end-to-end browser testing passed with no errors, and automated Chrome DevTools walkthrough passed on Login, Register, Dashboard (`7d`/`30d`/`all` + live health badge), Projects CRUD (Create/Details/Edit/Archive/Delete), Executions, Reports (empty state), and Settings (`104/104` HTTP `200`/`201`, `0` console errors/warnings). *(Automated `upload_file` for `.zip` / PDF click was blocked by MCP workspace-root policy; live ZIP→Docker→PDF verified via `test_live_e2e.py` and user manual pass.)* |
 | **Automated testing** | **VERIFIED** | **268 / 268** backend tests passed across 18 suites (`254` unit/API/mocked + `14` live non-mocked Docker tests), `0` failed, `0` skipped. |
 
 ---
@@ -29,7 +29,8 @@
 - **Live Docker & Live E2E Tests Passed (NO MOCKS):** **14** (`test_live_docker.py` 8/8 + `test_live_e2e.py` 6/6)
 - **Unit / Integration / API / Security / Mocked Tests Passed:** **254** (across 16 suites)
 - **Total Backend Automated Tests Passed:** **268** (`0` failed, `0` skipped)
-- **Blocked:** Automated Chrome DevTools browser run (`DevToolsActivePort` missing on host Chrome)
+- **Browser Verification:** User completed manual browser walkthrough with no errors found, and automated Chrome DevTools walkthrough passed (`104/104` HTTP `200`/`201`, `0` console errors/warnings) covering auth, Dashboard, Project CRUD, Executions, Reports (empty state), and Settings.
+- **Not Executed (Automated):** MCP `upload_file` for `.zip` archives / live PDF button click (blocked by `chrome_devtools` workspace-root restriction; live ZIP→Docker→PDF verified in `test_live_e2e.py`) and active OOM/fork-bomb stress probes (limits verified via live container `HostConfig`).
 
 ---
 
@@ -42,4 +43,4 @@
 ## D. Final Verdict
 **READY WITH KNOWN LIMITATIONS**
 
-Every backend, database, security-sandbox, live Docker Pytest execution (`demo-calculator` passing, failing, timeout, cleanup), analytics, and PDF reporting workflow is now **verified end-to-end against real Docker Engine `29.10.1` and `testpilot-runner:latest`** (`268/268` backend tests passing, `0` failures, `0` skipped). The only remaining item is a quick manual click-through in your own Chrome browser at `http://127.0.0.1:5173` since Chrome remote debugging was not enabled for automated headless clicking.
+Every backend, database, security-sandbox, live Docker Pytest execution (`demo-calculator` passing, failing, timeout, cleanup), analytics, and PDF reporting workflow is **verified end-to-end against real Docker Engine (`29.10.2`) and `testpilot-runner:latest`** (`268/268` backend tests passing, `0` failures, `0` skipped), manual end-to-end browser testing passed with no errors, and automated Chrome DevTools verification passed (`104/104` HTTP `200`/`201`, `0` console errors/warnings; `.zip` upload/PDF click skipped by MCP workspace-root policy). Remaining limitations are expected academic-prototype boundaries (shared host WSL2 kernel, local dev fallback JWT key unless overridden in `.env`, Python-only scope, no runtime `pip install`, and `HostConfig`-only verification for memory/PID stress ceilings).
